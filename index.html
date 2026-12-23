@@ -560,6 +560,11 @@ main{width:100%;max-width:1460px;margin:auto}
   animation:ruleCascade .52s cubic-bezier(.16,.88,.24,1) forwards;
   animation-delay:calc(var(--i,0) * 65ms);
   transition:border-color .28s,background .28s,transform .28s,box-shadow .28s;
+  contain:layout style;
+}
+.rule.rule-synced-pulse{
+  border-color:rgba(255,236,186,.82);
+  transition:border-color .35s ease;
 }
 .rule:hover{
   border-color:rgba(248,222,168,.72);
@@ -576,14 +581,17 @@ main{width:100%;max-width:1460px;margin:auto}
   margin:0;
 }
 .rule p{
-  font-size:clamp(19px,3vw,25px);
-  font-weight:500;
-  line-height:1.88;
+  font-size:clamp(21px,3.6vw,29px);
+  font-weight:600;
+  line-height:1.95;
   color:#ffffff;
   margin:0;
   white-space:pre-line;
-  letter-spacing:.4px;
+  letter-spacing:.6px;
+  text-shadow:0 2px 10px rgba(0,0,0,.55);
 }
+
+/* 大比例单列清晰图解 */
 .rule-photos{
   display:grid;
   grid-template-columns:1fr;
@@ -946,8 +954,8 @@ body.reveal-ready .carousel-viewport{animation:titleArrival .85s cubic-bezier(.1
           <div class="card-top"><span class="emoji">🧊</span><span class="found-stamp">✦ FOUND</span></div>
           <span class="number">01 / ICE BREAKER 1</span>
           <h2>破冰 1</h2>
-          <p>点击进入填写游戏名称、规则与上传配图。</p>
-          <div class="card-cta"><span>填写规则</span><span>→</span></div>
+          <p>鸡蛋🥚进化论 · FIND MY IDENTITY</p>
+          <div class="card-cta"><span>查看规则</span><span>→</span></div>
         </button>
         <button class="category" data-key="theme1" data-game-index="0" data-card-id="c1" style="--idx:1">
           <div class="card-top"><span class="emoji">🧭</span><span class="found-stamp">✦ FOUND</span></div>
@@ -1154,7 +1162,25 @@ alter publication supabase_realtime add table public.found_game_hub;</textarea>
 const STORAGE_KEY = "foundGameHubData_v3";
 
 const sample = {
-  ice1: { title: "破冰 1", desc: "待填写破冰 1 游戏规则与照片。", games: [{ name: "破冰 1", rules: "", photos: [] }] },
+  ice1: {
+    title: "破冰 1",
+    desc: "鸡蛋🥚进化论 · FIND MY IDENTITY",
+    games: [{
+      name: "鸡蛋🥚进化论 · FIND MY IDENTITY",
+      rules: `小鸡进化论｜游戏规则（简化版）
+
+1. 起点：全员从 🥚鸡蛋 开始。
+2. 等级与动作：
+   • 🥚鸡蛋（合十放头顶）→ 🐣小鸡（夹腋下）→ 🐔大鸡（叉腰）→ 🦅老鹰（张开双臂）
+3. 玩法：只能找同等级的人剪刀石头布（分出胜负为止）。
+4. 升降级：赢升一级，输降一级（鸡蛋输了不变）。
+5. 老鹰决战：老鹰只能找老鹰对决，输的直接淘汰离场。
+6. 限时：8分钟到，未成老鹰者淘汰；剩余老鹰决战至最后 1 只。
+7. 禁令：禁放水、换输赢、只找朋友；禁奔跑、推拉。
+8. 胜利：最后留下的老鹰就是 “老鹰王 👑”。`,
+      photos: []
+    }]
+  },
   theme1: { title: "主题游戏 1", desc: "待填写主题游戏 1 规则与照片。", games: [{ name: "主题游戏 1", rules: "", photos: [] }] },
   theme2: { title: "主题游戏 2", desc: "待填写主题游戏 2 规则与照片。", games: [{ name: "主题游戏 2", rules: "", photos: [] }] },
   theme3: { title: "主题游戏 3", desc: "待填写主题游戏 3 规则与照片。", games: [{ name: "主题游戏 3", rules: "", photos: [] }] },
@@ -1525,6 +1551,7 @@ try {
 const bcChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('found_game_hub_live_v3') : null;
 let isApplyingRemote = false, sbSocket = null, sbHeartbeat = null, sbJoinedTopic = null, pollTimer = null, lastLocalSaveTs = 0, pendingFlushCallbacks = [];
 let lastAppliedSignature = '';
+let pendingRemotePayload = null, pendingRemoteLabel = '云端', remoteApplyTimer = null, remoteRafId = null;
 
 function serializeSampleForSync() {
   const copy = {};
@@ -1549,11 +1576,59 @@ function broadcastRealtimePayload(payload) {
   if (bcChannel) { try { bcChannel.postMessage({ type: 'sync', sender: CLIENT_ID, payload, ts: Date.now() }); } catch (e) {} }
 }
 
-function applyIncomingData(incoming, sourceLabel = '云端') {
-  if (!incoming || typeof incoming !== 'object') return;
-  if (Date.now() - lastLocalSaveTs < 2000) return;
+function patchActiveDetailSilently(g) {
+  const host = document.getElementById('ruleGrid');
+  if (!host || !g) return false;
+  const rows = ensureGameRows(g);
+  const existingCards = Array.from(host.querySelectorAll('.rule:not(.add-rule-card)'));
+  if (existingCards.length !== rows.length) return false;
+  const titleEl = document.getElementById('detailTitle');
+  if (titleEl && titleEl.textContent !== g.name) titleEl.textContent = g.name;
 
-  // 核心修复：对比数据指纹，内容没有真正变化时直接跳过，绝不重复刷新 DOM
+  rows.forEach((row, idx) => {
+    const card = existingCards[idx];
+    if (!card) return;
+    const nextTitle = row.label || '📜 游戏规则';
+    const nextText = row.value ? row.value : (isGuestReadOnly ? '（暂未填写内容）' : '（点击右上角「✏️ 填写 / 修改规则」直接输入规则内容，或点「📷 上传照片」插入图解）');
+    const bEl = card.querySelector('.rule-header-bar b');
+    const pEl = card.querySelector(':scope > p');
+    let changed = false;
+    if (bEl && bEl.textContent !== nextTitle) { bEl.textContent = nextTitle; changed = true; }
+    if (pEl && pEl.textContent !== nextText) { pEl.textContent = nextText; changed = true; }
+
+    const gallery = card.querySelector('.rule-photos');
+    if (gallery) {
+      const photos = Array.isArray(row.photos) ? row.photos : [];
+      const curImgs = Array.from(gallery.querySelectorAll('img')).map(im => im.getAttribute('src') || '');
+      const samePhotos = curImgs.length === photos.length && curImgs.every((s, i) => s === photos[i]);
+      if (!samePhotos) {
+        changed = true;
+        gallery.innerHTML = '';
+        photos.forEach((src, pIdx) => {
+          const item = document.createElement('div'); item.className = 'rule-photo-item';
+          const img = document.createElement('img'); img.src = src; img.alt = row.label + ' 配图 ' + (pIdx + 1); img.onclick = () => openLightbox(src);
+          const del = document.createElement('button'); del.type = 'button'; del.className = 'photo-del-btn'; del.title = '删除这张照片'; del.textContent = '✕';
+          del.onclick = ev => { ev.stopPropagation(); if (confirm('确定删除这张照片吗？')) { row.photos.splice(pIdx, 1); syncGameFieldsFromRows(g); save(); } };
+          item.append(img, del); gallery.appendChild(item);
+        });
+      }
+    }
+
+    if (changed) {
+      card.classList.add('rule-synced-pulse');
+      setTimeout(() => card.classList.remove('rule-synced-pulse'), 420);
+    }
+  });
+  return true;
+}
+
+function flushRemotePayload() {
+  const incoming = pendingRemotePayload;
+  const sourceLabel = pendingRemoteLabel;
+  pendingRemotePayload = null;
+  if (!incoming || typeof incoming !== 'object') return;
+  if (Date.now() - lastLocalSaveTs < 1500) return;
+
   const incomingSig = JSON.stringify(incoming);
   if (incomingSig === lastAppliedSignature || incomingSig === JSON.stringify(serializeSampleForSync())) {
     setStatusText('🟢 已同步（' + sourceLabel + '）');
@@ -1574,19 +1649,50 @@ function applyIncomingData(incoming, sourceLabel = '云端') {
       }
     });
     localStorage.setItem(STORAGE_KEY, JSON.stringify(sample));
+
     if (document.getElementById('catalog').style.display === 'block') {
       const c = sample[currentKey];
-      if (c) { document.getElementById('catTitle').textContent = c.title; document.getElementById('catDesc').textContent = c.desc; }
-      renderGames();
+      if (c) {
+        const ct = document.getElementById('catTitle');
+        const cd = document.getElementById('catDesc');
+        if (ct && ct.textContent !== c.title) ct.textContent = c.title;
+        if (cd && cd.textContent !== c.desc) cd.textContent = c.desc;
+      }
+      if (document.getElementById('gameGrid').style.display !== 'none') renderGames();
+
       const ae = document.activeElement;
       const isEditingNow = (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA') && (ae.closest('#detail') || ae.closest('#adminForm')));
       if (!isEditingNow && activeGameObj && document.getElementById('detail').style.display === 'block') {
         const match = (sample[currentKey]?.games || []).find(x => x.name === activeGameObj.name) || sample[currentKey]?.games?.[0];
-        if (match) showGame(match);
+        if (match) {
+          activeGameObj = match;
+          const patched = patchActiveDetailSilently(match);
+          if (!patched) {
+            const sy = window.scrollY;
+            showGame(match, true);
+            window.scrollTo(0, sy);
+          }
+        }
       }
     }
     setStatusText('🟢 已同步（' + sourceLabel + '）');
   } finally { setTimeout(() => { isApplyingRemote = false; }, 100); }
+}
+
+function applyIncomingData(incoming, sourceLabel = '云端') {
+  if (!incoming || typeof incoming !== 'object') return;
+  if (Date.now() - lastLocalSaveTs < 1500) return;
+  pendingRemotePayload = incoming;
+  pendingRemoteLabel = sourceLabel;
+  if (remoteApplyTimer) clearTimeout(remoteApplyTimer);
+  remoteApplyTimer = setTimeout(() => {
+    remoteApplyTimer = null;
+    if (remoteRafId) cancelAnimationFrame(remoteRafId);
+    remoteRafId = requestAnimationFrame(() => {
+      remoteRafId = null;
+      flushRemotePayload();
+    });
+  }, 120);
 }
 
 function setStatusText(txt) {
@@ -1695,7 +1801,6 @@ function connectRealtimeListeners() {
       };
       sbSocket.onclose = () => { setStatusText('🟡 连接断开，重连中...'); setTimeout(() => { if (syncCfg.mode === 'supabase') connectRealtimeListeners(); }, 3000); };
     } catch (e) {}
-    // 已移除 6 秒定时轮询：Supabase 模式下完全依赖 WebSocket 实时推送，页面不再自动刷新
   } else if (syncCfg.mode === 'custom_rest' && syncCfg.customUrl) {
     pollTimer = setInterval(() => pullFromCloud(true).catch(() => {}), 6000);
   }
@@ -1767,7 +1872,7 @@ function syncGameFieldsFromRows(g) {
   g.extraRows = rows.filter(r => !r.isBase).map(r => ({ id: r.id, label: r.label, value: r.value, photos: Array.isArray(r.photos) ? [...r.photos] : [] }));
 }
 
-function showGame(g) {
+function showGame(g, skipScroll = false) {
   pendingFlushCallbacks = [];
   if (g && sample[currentKey] && Array.isArray(sample[currentKey].games)) {
     const live = sample[currentKey].games.find(x => x === g) || sample[currentKey].games.find(x => x && x.name === g.name);
@@ -1779,7 +1884,7 @@ function showGame(g) {
 
   rows.forEach((row, rowIdx) => {
     if (!Array.isArray(row.photos)) row.photos = [];
-    const d = document.createElement('div'); d.className = 'rule'; d.style.position = 'relative'; d.style.setProperty('--i', rowIdx);
+    const d = document.createElement('div'); d.className = 'rule'; d.style.position = 'relative'; d.style.setProperty('--i', skipScroll ? 0 : rowIdx);
     const topBar = document.createElement('div'); topBar.className = 'rule-header-bar';
     const strong = document.createElement('b'); strong.textContent = row.label;
     const actions = document.createElement('div'); actions.className = 'rule-actions'; actions.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
@@ -1846,112 +1951,4 @@ function showGame(g) {
     if (!row.isBase) {
       const delBtn = document.createElement('button'); delBtn.type = 'button'; delBtn.className = 'small-btn'; delBtn.textContent = '🗑️ 删除';
       delBtn.style.cssText = 'padding:7px 13px;font-size:13.5px;color:#ff9b9b;border-color:rgba(255,123,123,.45)';
-      delBtn.onclick = () => { if (confirm('确定删除「' + row.label + '」这一栏吗？')) { rows.splice(rowIdx, 1); syncGameFieldsFromRows(g); save(); showGame(g); } };
-      actions.append(delBtn);
-    }
-    editorBox.append(labelInput, ta, saveRowBtn, cancelRowBtn, autoStatus);
-    topBar.append(strong, actions); d.append(topBar, p, photoGallery, editorBox); host.appendChild(d);
-  });
-
-  const addRowCard = document.createElement('div'); addRowCard.className = 'rule add-rule-card';
-  addRowCard.style.cssText = 'background:rgba(232,201,145,.07);border:1px dashed rgba(232,201,145,.5)'; addRowCard.style.setProperty('--i', rows.length);
-  const addTitle = document.createElement('b'); addTitle.textContent = '➕ 分段添加规则卡片（方便投影时逐条揭晓）'; addTitle.style.marginBottom = '10px';
-  const newRowLabel = document.createElement('input'); newRowLabel.type = 'text'; newRowLabel.placeholder = '分段标题（例如：第一阶段、第二阶段、胜负条件）';
-  newRowLabel.style.cssText = 'width:100%;padding:10px 13px;margin-bottom:8px;border-radius:12px;border:1px solid rgba(232,201,145,.45);background:rgba(4,12,22,.78);color:#fff4df;font-size:16px';
-  const newRowText = document.createElement('textarea'); newRowText.rows = 4; newRowText.placeholder = '输入这一段的规则内容...';
-  newRowText.style.cssText = 'width:100%;padding:12px 14px;border-radius:14px;border:1px solid rgba(232,201,145,.45);background:rgba(4,12,22,.78);color:#ffffff;font-size:17px;line-height:1.7;resize:vertical';
-  const addRowBtn = document.createElement('button'); addRowBtn.type = 'button'; addRowBtn.className = 'small-btn'; addRowBtn.textContent = '➕ 添加这一段规则';
-  addRowBtn.style.cssText = 'margin-top:10px;background:linear-gradient(135deg,#f3d79e,#c89d58);color:#081626;font-weight:700;padding:9px 18px;font-size:15px';
-  addRowBtn.onclick = () => { rows.push({ id: 'row_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), label: newRowLabel.value.trim() || '📜 游戏规则', value: newRowText.value, photos: [], isBase: false }); syncGameFieldsFromRows(g); save(); showGame(g); };
-  addRowCard.append(addTitle, newRowLabel, newRowText, addRowBtn); host.appendChild(addRowCard);
-
-  currentRevealStep = 0; updatePresentationSteps();
-  const detailEl = document.getElementById('detail'); detailEl.style.display = 'block'; detailEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
-document.getElementById('backHome').onclick = () => { if (typeof window.flushPendingEdits === 'function') window.flushPendingEdits(); if (isPresentMode) setPresentMode(false); document.getElementById('catalog').style.display = 'none'; document.getElementById('home').style.display = 'block'; document.getElementById('welcome').style.display = 'block'; window.scrollTo({ top: 0, behavior: 'smooth' }); wakeCarousel(); };
-document.getElementById('backGames').onclick = () => { if (typeof window.flushPendingEdits === 'function') window.flushPendingEdits(); if (isPresentMode) setPresentMode(false); document.getElementById('detail').style.display = 'none'; document.getElementById('gameGrid').style.display = 'grid'; document.getElementById('catTitle').scrollIntoView({ behavior: 'smooth', block: 'start' }); renderGames(); };
-function fillForm(g = null, idx = null) { editing = idx; document.getElementById('fName').value = g?.name || ''; document.getElementById('fCategory').value = currentKey; document.getElementById('fRules').value = g?.rules || ''; document.getElementById('adminForm').style.display = 'block'; document.getElementById('fName').focus(); }
-document.getElementById('adminToggle').onclick = () => { const f = document.getElementById('adminForm'); f.style.display = f.style.display === 'block' ? 'none' : 'block'; renderGames(); };
-document.getElementById('saveGame').onclick = () => {
-  const key = document.getElementById('fCategory').value, g = { name: document.getElementById('fName').value.trim(), rules: document.getElementById('fRules').value, photos: [] };
-  if (!g.name) { alert('请先填写游戏名称'); return; }
-  if (key === currentKey && editing !== null) { const prev = sample[key].games[editing]; if (prev && Array.isArray(prev.photos)) g.photos = prev.photos; if (prev && Array.isArray(prev.extraRows)) g.extraRows = prev.extraRows; sample[key].games[editing] = g; }
-  else sample[key].games.push(g);
-  save(); document.getElementById('adminForm').style.display = 'none'; const updatedObj = (key === currentKey && editing !== null) ? sample[key].games[editing] : g; editing = null;
-  if (key !== currentKey) openCategory(key); else { renderGames(); if (document.getElementById('detail').style.display === 'block' && updatedObj) showGame(updatedObj); }
-  alert('游戏规则已保存并实时同步！');
-};
-let formAutoTimer = null;
-const commitAdminFormSilently = () => {
-  const nameVal = document.getElementById('fName').value.trim(); if (!nameVal) return;
-  const key = document.getElementById('fCategory').value, g = { name: nameVal, rules: document.getElementById('fRules').value, photos: [] };
-  if (key === currentKey && editing !== null) { const prev = sample[key].games[editing]; if (prev && Array.isArray(prev.photos)) g.photos = prev.photos; if (prev && Array.isArray(prev.extraRows)) g.extraRows = prev.extraRows; sample[key].games[editing] = g; activeGameObj = g; if (document.getElementById('detail').style.display === 'block') document.getElementById('detailTitle').textContent = g.name; save(); }
-};
-['fName', 'fRules'].forEach(id => document.getElementById(id)?.addEventListener('input', () => { if (editing === null) return; if (formAutoTimer) clearTimeout(formAutoTimer); formAutoTimer = setTimeout(commitAdminFormSilently, 900); }));
-document.getElementById('cancelEdit').onclick = () => { if (formAutoTimer) clearTimeout(formAutoTimer); editing = null; document.getElementById('adminForm').style.display = 'none'; };
-document.getElementById('editCurrentGame').onclick = () => { if (!activeGameObj) return; const idx = sample[currentKey]?.games?.indexOf(activeGameObj) ?? -1; fillForm(activeGameObj, idx >= 0 ? idx : null); document.getElementById('adminForm').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-document.getElementById('addNewGameBtn').onclick = () => { fillForm(null, null); document.getElementById('adminForm').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-document.getElementById('quickAddGame').onclick = () => { fillForm(null, null); document.getElementById('adminForm').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-document.getElementById('exportData').onclick = () => { const blob = new Blob([JSON.stringify(sample, null, 2)], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'FOUND-game-data.json'; a.click(); URL.revokeObjectURL(a.href); };
-document.getElementById('importData').onchange = async e => {
-  const file = e.target.files[0]; if (!file) return;
-  try {
-    const incoming = JSON.parse(await file.text()); if (!confirm('导入资料会合并同分类游戏，不会清空现有分类。继续吗？')) return;
-    Object.keys(incoming).forEach(k => { if (sample[k] && Array.isArray(incoming[k].games)) { const existing = new Set(sample[k].games.map(g => g.name)); incoming[k].games.forEach(g => { if (!existing.has(g.name)) sample[k].games.push(g); }); } });
-    save(); renderGames(); alert('导入完成（同名游戏已跳过）');
-  } catch (err) { alert('JSON 文件格式不正确'); }
-};
-
-(function initCloudUI() {
-  const modal = document.getElementById('cloudModal'), modeSel = document.getElementById('cloudMode'), sbBox = document.getElementById('supabaseFields'), restBox = document.getElementById('customRestFields');
-  const syncModeVisibility = () => { sbBox.style.display = modeSel.value === 'supabase' ? 'block' : 'none'; restBox.style.display = modeSel.value === 'custom_rest' ? 'block' : 'none'; };
-  const updateRoomPreview = () => {
-    const r = (document.getElementById('sbRoom')?.value.trim() || syncCfg.sbRoom || 'found-camp-2026-v3'), baseUrl = window.location.href.split('?')[0].split('#')[0];
-    const el = document.getElementById('privateRoomPreview');
-    if (el) el.textContent = '只读发给所有人：' + baseUrl + '?room=' + encodeURIComponent(r) + '  ｜  自己管理用：' + baseUrl + '?room=' + encodeURIComponent(r) + '&admin=1';
-  };
-  const openModal = () => {
-    modeSel.value = syncCfg.mode || 'supabase'; document.getElementById('sbUrl').value = syncCfg.sbUrl || ''; document.getElementById('sbKey').value = syncCfg.sbKey || '';
-    document.getElementById('sbRoom').value = syncCfg.sbRoom || 'found-camp-2026-v3'; document.getElementById('customUrl').value = syncCfg.customUrl || '';
-    document.getElementById('customHeader').value = syncCfg.customHeader || ''; document.getElementById('cfgPin').value = syncCfg.accessPin || '';
-    syncModeVisibility(); updateRoomPreview(); showCloudMsg('', false); modal.classList.add('open');
-  };
-  document.getElementById('openCloudBtn')?.addEventListener('click', openModal);
-  document.getElementById('openCloudHomeBtn')?.addEventListener('click', openModal);
-  document.getElementById('closeCloudBtn')?.addEventListener('click', () => modal.classList.remove('open'));
-  modal?.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
-  modeSel?.addEventListener('change', syncModeVisibility);
-  document.getElementById('saveCloudBtn')?.addEventListener('click', async () => {
-    syncCfg = { mode: modeSel.value, sbUrl: document.getElementById('sbUrl').value.trim(), sbKey: document.getElementById('sbKey').value.trim(), sbRoom: (document.getElementById('sbRoom').value.trim() || 'found-camp-2026-v3'), customUrl: document.getElementById('customUrl').value.trim(), customHeader: document.getElementById('customHeader').value.trim(), accessPin: document.getElementById('cfgPin').value.trim() };
-    localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(syncCfg)); setStatusText('🟡 正在连接...'); connectRealtimeListeners();
-    try { await pullFromCloud(true); await pushToCloud(false); } catch (err) { showCloudMsg('❌ 连接失败：' + err.message + '（请检查网址、Key 或建表 SQL）', true); }
-  });
-  document.getElementById('pullNowBtn')?.addEventListener('click', async () => { try { await pullFromCloud(false); } catch (err) { showCloudMsg('❌ 拉取失败：' + err.message, true); } });
-  document.getElementById('pushNowBtn')?.addEventListener('click', async () => { try { await pushToCloud(false); } catch (err) { showCloudMsg('❌ 推送失败：' + err.message, true); } });
-  document.getElementById('sbRoom')?.addEventListener('input', updateRoomPreview);
-  document.getElementById('copyRoomLinkBtn')?.addEventListener('click', async () => {
-    const r = (document.getElementById('sbRoom')?.value.trim() || syncCfg.sbRoom || 'found-camp-2026-v3'), fullLink = window.location.href.split('?')[0].split('#')[0] + '?room=' + encodeURIComponent(r);
-    try { await navigator.clipboard.writeText(fullLink); showCloudMsg('✅ 已复制只读分享链接，发给所有人即可实时同步看！', false); } catch (e) { showCloudMsg('请手动复制：' + fullLink, false); }
-  });
-  document.getElementById('copyAdminLinkBtn')?.addEventListener('click', async () => {
-    const r = (document.getElementById('sbRoom')?.value.trim() || syncCfg.sbRoom || 'found-camp-2026-v3'), fullLink = window.location.href.split('?')[0].split('#')[0] + '?room=' + encodeURIComponent(r) + '&admin=1';
-    try { await navigator.clipboard.writeText(fullLink); showCloudMsg('✅ 已复制管理链接，自己收藏好哦！', false); } catch (e) { showCloudMsg('请手动复制：' + fullLink, false); }
-  });
-  const checkPinGate = () => {
-    const gate = document.getElementById('pinGate'); if (!gate) return;
-    const requiredPin = (syncCfg.accessPin || '').trim(), unlockedKey = 'found_pin_ok_' + requiredPin;
-    if (requiredPin && sessionStorage.getItem(unlockedKey) !== '1') gate.classList.add('open'); else gate.classList.remove('open');
-  };
-  const submitPin = () => {
-    const requiredPin = (syncCfg.accessPin || '').trim(), input = document.getElementById('pinInput'), err = document.getElementById('pinError');
-    if (!requiredPin || (input && input.value.trim() === requiredPin)) { sessionStorage.setItem('found_pin_ok_' + requiredPin, '1'); document.getElementById('pinGate')?.classList.remove('open'); if (err) err.textContent = ''; }
-    else if (err) err.textContent = '❌ 暗号不正确，请重新输入';
-  };
-  document.getElementById('pinSubmitBtn')?.addEventListener('click', submitPin);
-  document.getElementById('pinInput')?.addEventListener('keydown', e => { if (e.key === 'Enter') submitPin(); });
-  checkPinGate(); setStatusText(syncCfg.mode === 'supabase' ? '🟡 正在连接实时房间...' : '📱 本地实时'); connectRealtimeListeners(); pullFromCloud(true).catch(() => {});
-})();
-</script>
-</body>
-</html>
+      delBtn.onclick = () => { if (confirm('确定删除「' + row.label + '」这一栏吗？')) { rows.splice(rowIdx, 1); syncGameFieldsFromRows(g); save(); sho
