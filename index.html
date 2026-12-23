@@ -832,6 +832,96 @@ body.reveal-ready .carousel-viewport{animation:titleArrival .85s cubic-bezier(.1
 @media(prefers-reduced-motion:reduce){
   *{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}
 }
+
+/* =========================================================
+   FINALIZED POLISH: COMPACT BUTTONS + ANTI-FLICKER + SILKY MOBILE
+   ========================================================= */
+.small-btn, .back, .admin-tools button {
+  padding: 6px 12px !important;
+  font-size: 12px !important;
+  letter-spacing: 0.4px;
+  border-radius: 999px;
+}
+.admin-tools {
+  gap: 8px !important;
+  margin: 0 0 14px !important;
+}
+.detail-header {
+  gap: 8px !important;
+  margin-bottom: 16px !important;
+}
+.detail-header .back,
+.detail-header .small-btn {
+  padding: 6px 12px !important;
+  font-size: 12px !important;
+}
+.rule-actions {
+  gap: 6px !important;
+}
+.rule-actions .small-btn {
+  padding: 4px 10px !important;
+  font-size: 11.5px !important;
+}
+#liveBadge {
+  padding: 5px 10px !important;
+  font-size: 11.5px !important;
+  opacity: 0.85;
+}
+.hud-pill {
+  padding: 6px 12px !important;
+  font-size: 11.5px !important;
+}
+.deck-toolbar .small-btn {
+  padding: 5px 12px !important;
+  font-size: 12px !important;
+}
+/* 移动端硬件加速与防频闪/丝滑优化 */
+#ambient::before, #ambient::after, .whale-glide, .water-ripples span, .category, .carousel-track {
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  transform: translateZ(0);
+}
+@media (max-width: 820px), (hover: none) and (pointer: coarse) {
+  /* 保留高级琉璃质感同时彻底消除手机闪烁与掉帧 */
+  #ambient::before, #ambient::after {
+    filter: blur(48px) !important;
+    animation: none !important;
+    opacity: 0.42 !important;
+  }
+  .water-ripples span {
+    animation-duration: 20s !important;
+  }
+  .whale-glide {
+    filter: none !important;
+  }
+  .film-grain {
+    display: none !important;
+  }
+  .category {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: linear-gradient(155deg, rgba(36, 76, 118, 0.96) 0%, rgba(15, 36, 62, 0.98) 54%, rgba(7, 18, 34, 0.99) 100%) !important;
+    border: 1px solid rgba(242, 214, 158, 0.48) !important;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65), inset 0 1px 1px rgba(255, 255, 255, 0.36), inset 0 -1px 2px rgba(232, 201, 145, 0.18) !important;
+    will-change: transform;
+  }
+  .detail, .rule, .scripture-card, .torch-dock, .hud-pill {
+    backdrop-filter: blur(10px) saturate(140%) !important;
+    -webkit-backdrop-filter: blur(10px) saturate(140%) !important;
+  }
+  .rule {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .detail-header .small-btn,
+  .detail-header .back,
+  .rule-actions .small-btn {
+    padding: 5px 10px !important;
+    font-size: 11.5px !important;
+  }
+}
+
 </style>
 </head>
 <body class="intro-locked">
@@ -926,7 +1016,6 @@ body.reveal-ready .carousel-viewport{animation:titleArrival .85s cubic-bezier(.1
     <span class="hud-dot"></span>
     <span id="progressText">寻回印记 0 / 6</span>
   </div>
-  <button class="hud-pill" id="openCloudHomeBtn" type="button">☁️ 云端同步</button>
 </div>
 
 <header id="welcome">
@@ -1024,16 +1113,12 @@ body.reveal-ready .carousel-viewport{animation:titleArrival .85s cubic-bezier(.1
       <button class="back" id="backHome">← 返回首页</button>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <span id="liveBadge" class="small-btn" style="cursor:default;font-size:13px;padding:8px 13px">🟡 连接实时房间中...</span>
-        <button class="small-btn" id="openCloudBtn" type="button" style="background:linear-gradient(135deg,#f3d79e,#c89d58);color:#081626;font-weight:700;border-color:#fff0cf">☁️ 同步设置</button>
       </div>
     </div>
     <h2 class="catalog-title" id="catTitle"></h2>
     <p class="catalog-desc" id="catDesc"></p>
     <div class="admin-tools">
       <button id="quickAddGame" type="button" style="background:linear-gradient(135deg,#f3d79e,#c89d58);color:#081626;font-weight:700;border-color:#fff0cf">➕ 新增游戏</button>
-      <button id="adminToggle">⚙ 工作人员管理</button>
-      <button id="exportData">导出 JSON</button>
-      <label for="importData">导入 JSON<input id="importData" type="file" accept="application/json"></label>
     </div>
     <div class="admin-form" id="adminForm">
       <h3>新增 / 修改游戏规则</h3>
@@ -1893,9 +1978,9 @@ function showGame(g, skipScroll = false) {
     const actions = document.createElement('div'); actions.className = 'rule-actions'; actions.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
     const photoInput = document.createElement('input'); photoInput.type = 'file'; photoInput.accept = 'image/*'; photoInput.multiple = true; photoInput.style.display = 'none';
     const uploadBtn = document.createElement('button'); uploadBtn.type = 'button'; uploadBtn.className = 'small-btn'; uploadBtn.textContent = '📷 上传照片';
-    uploadBtn.style.cssText = 'padding:7px 14px;font-size:13.5px;background:rgba(120,195,240,.2);border-color:rgba(155,214,248,.6)'; uploadBtn.onclick = () => photoInput.click();
+    uploadBtn.style.cssText = 'padding:4px 10px;font-size:11.5px;background:rgba(120,195,240,.18);border-color:rgba(155,214,248,.52)'; uploadBtn.onclick = () => photoInput.click();
     const editBtn = document.createElement('button'); editBtn.type = 'button'; editBtn.className = 'small-btn'; editBtn.textContent = '✏️ 填写 / 修改规则';
-    editBtn.style.cssText = 'padding:7px 14px;font-size:13.5px;background:rgba(232,201,145,.18);border-color:rgba(232,201,145,.55)';
+    editBtn.style.cssText = 'padding:4px 10px;font-size:11.5px;background:rgba(232,201,145,.16);border-color:rgba(232,201,145,.5)';
     const p = document.createElement('p');
     p.textContent = row.value ? row.value : (isGuestReadOnly ? '（暂未填写内容）' : '（点击右上角「✏️ 填写 / 修改规则」直接输入规则内容，或点「📷 上传照片」插入图解）');
     const photoGallery = document.createElement('div'); photoGallery.className = 'rule-photos';
@@ -1923,9 +2008,9 @@ function showGame(g, skipScroll = false) {
     const ta = document.createElement('textarea'); ta.value = row.value; ta.rows = 8; ta.placeholder = '在这里直接输入或粘贴你的游戏规则...';
     ta.style.cssText = 'width:100%;padding:14px 16px;border-radius:14px;border:1px solid rgba(232,201,145,.55);background:rgba(4,12,22,.85);color:#ffffff;font-size:18px;line-height:1.75;resize:vertical';
     const saveRowBtn = document.createElement('button'); saveRowBtn.type = 'button'; saveRowBtn.className = 'small-btn'; saveRowBtn.textContent = '💾 保存规则';
-    saveRowBtn.style.cssText = 'margin-top:10px;margin-right:8px;background:linear-gradient(135deg,#f3d79e,#c89d58);color:#081626;font-weight:700;padding:8px 18px;font-size:14.5px';
+    saveRowBtn.style.cssText = 'margin-top:10px;margin-right:6px;background:linear-gradient(135deg,#f3d79e,#c89d58);color:#081626;font-weight:700;padding:5px 14px;font-size:12px';
     const cancelRowBtn = document.createElement('button'); cancelRowBtn.type = 'button'; cancelRowBtn.className = 'small-btn'; cancelRowBtn.textContent = '取消';
-    cancelRowBtn.style.cssText = 'margin-top:10px;margin-right:8px;padding:8px 16px;font-size:14.5px';
+    cancelRowBtn.style.cssText = 'margin-top:10px;margin-right:6px;padding:5px 12px;font-size:12px';
     const autoStatus = document.createElement('span'); autoStatus.style.cssText = 'font-size:13px;color:#9fe8b8;margin-left:4px';
 
     let rowCloudTimer = null;
@@ -1953,7 +2038,7 @@ function showGame(g, skipScroll = false) {
     actions.append(uploadBtn, photoInput, editBtn);
     if (!row.isBase) {
       const delBtn = document.createElement('button'); delBtn.type = 'button'; delBtn.className = 'small-btn'; delBtn.textContent = '🗑️ 删除';
-      delBtn.style.cssText = 'padding:7px 13px;font-size:13.5px;color:#ff9b9b;border-color:rgba(255,123,123,.45)';
+      delBtn.style.cssText = 'padding:4px 10px;font-size:11.5px;color:#ff9b9b;border-color:rgba(255,123,123,.42)';
       delBtn.onclick = () => { if (confirm('确定删除「' + row.label + '」这一栏吗？')) { rows.splice(rowIdx, 1); syncGameFieldsFromRows(g); save(); showGame(g); } };
       actions.append(delBtn);
     }
@@ -1969,7 +2054,7 @@ function showGame(g, skipScroll = false) {
   const newRowText = document.createElement('textarea'); newRowText.rows = 4; newRowText.placeholder = '输入这一段的规则内容...';
   newRowText.style.cssText = 'width:100%;padding:12px 14px;border-radius:14px;border:1px solid rgba(232,201,145,.45);background:rgba(4,12,22,.78);color:#ffffff;font-size:17px;line-height:1.7;resize:vertical';
   const addRowBtn = document.createElement('button'); addRowBtn.type = 'button'; addRowBtn.className = 'small-btn'; addRowBtn.textContent = '➕ 添加这一段规则';
-  addRowBtn.style.cssText = 'margin-top:10px;background:linear-gradient(135deg,#f3d79e,#c89d58);color:#081626;font-weight:700;padding:9px 18px;font-size:15px';
+  addRowBtn.style.cssText = 'margin-top:10px;background:linear-gradient(135deg,#f3d79e,#c89d58);color:#081626;font-weight:700;padding:6px 14px;font-size:12.5px';
   addRowBtn.onclick = () => { rows.push({ id: 'row_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), label: newRowLabel.value.trim() || '📜 游戏规则', value: newRowText.value, photos: [], isBase: false }); syncGameFieldsFromRows(g); save(); showGame(g); };
   addRowCard.append(addTitle, newRowLabel, newRowText, addRowBtn); host.appendChild(addRowCard);
 
@@ -1981,7 +2066,7 @@ function showGame(g, skipScroll = false) {
 document.getElementById('backHome').onclick = () => { if (typeof window.flushPendingEdits === 'function') window.flushPendingEdits(); if (isPresentMode) setPresentMode(false); document.getElementById('catalog').style.display = 'none'; document.getElementById('home').style.display = 'block'; document.getElementById('welcome').style.display = 'block'; window.scrollTo({ top: 0, behavior: 'smooth' }); wakeCarousel(); };
 document.getElementById('backGames').onclick = () => { if (typeof window.flushPendingEdits === 'function') window.flushPendingEdits(); if (isPresentMode) setPresentMode(false); document.getElementById('detail').style.display = 'none'; document.getElementById('gameGrid').style.display = 'grid'; document.getElementById('catTitle').scrollIntoView({ behavior: 'smooth', block: 'start' }); renderGames(); };
 function fillForm(g = null, idx = null) { editing = idx; document.getElementById('fName').value = g?.name || ''; document.getElementById('fCategory').value = currentKey; document.getElementById('fRules').value = g?.rules || ''; document.getElementById('adminForm').style.display = 'block'; document.getElementById('fName').focus(); }
-document.getElementById('adminToggle').onclick = () => { const f = document.getElementById('adminForm'); f.style.display = f.style.display === 'block' ? 'none' : 'block'; renderGames(); };
+document.getElementById('adminToggle')?.addEventListener('click', () => {}) || true; if (document.getElementById('adminToggle')) document.getElementById('adminToggle').onclick = () => { const f = document.getElementById('adminForm'); f.style.display = f.style.display === 'block' ? 'none' : 'block'; renderGames(); };
 document.getElementById('saveGame').onclick = () => {
   const key = document.getElementById('fCategory').value, g = { name: document.getElementById('fName').value.trim(), rules: document.getElementById('fRules').value, photos: [] };
   if (!g.name) { alert('请先填写游戏名称'); return; }
@@ -2002,8 +2087,8 @@ document.getElementById('cancelEdit').onclick = () => { if (formAutoTimer) clear
 document.getElementById('editCurrentGame').onclick = () => { if (!activeGameObj) return; const idx = sample[currentKey]?.games?.indexOf(activeGameObj) ?? -1; fillForm(activeGameObj, idx >= 0 ? idx : null); document.getElementById('adminForm').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 document.getElementById('addNewGameBtn').onclick = () => { fillForm(null, null); document.getElementById('adminForm').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 document.getElementById('quickAddGame').onclick = () => { fillForm(null, null); document.getElementById('adminForm').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-document.getElementById('exportData').onclick = () => { const blob = new Blob([JSON.stringify(sample, null, 2)], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'FOUND-game-data.json'; a.click(); URL.revokeObjectURL(a.href); };
-document.getElementById('importData').onchange = async e => {
+document.getElementById('exportData')?.addEventListener('click', () => {}) || true; if (document.getElementById('exportData')) document.getElementById('exportData').onclick = () => { const blob = new Blob([JSON.stringify(sample, null, 2)], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'FOUND-game-data.json'; a.click(); URL.revokeObjectURL(a.href); };
+if (document.getElementById('importData')) document.getElementById('importData').onchange = async e => {
   const file = e.target.files[0]; if (!file) return;
   try {
     const incoming = JSON.parse(await file.text()); if (!confirm('导入资料会合并同分类游戏，不会清空现有分类。继续吗？')) return;
