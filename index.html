@@ -834,47 +834,97 @@ body.reveal-ready .carousel-viewport{animation:titleArrival .85s cubic-bezier(.1
 }
 
 /* =========================================================
-   FINALIZED POLISH: COMPACT BUTTONS + ANTI-FLICKER + SILKY MOBILE
+   FINALIZED v2: CLEAN PRESENT VIEW + READABLE SIZE + SMART BUTTONS
    ========================================================= */
-.small-btn, .back, .admin-tools button {
-  padding: 6px 12px !important;
+/* 主导航与投影按钮：正常舒适大小，方便点击 */
+.topbar .back,
+.detail-header .back,
+#togglePresentBtn {
+  padding: 9px 18px !important;
+  font-size: 14px !important;
+  letter-spacing: 0.5px;
+}
+
+/* 只有设置/编辑期间才用的辅助按钮：小巧克制 */
+.admin-tools button,
+#editCurrentGame,
+#addNewGameBtn,
+.rule-actions .small-btn,
+#liveBadge,
+#toggleEditToolsBtn {
+  padding: 5px 11px !important;
   font-size: 12px !important;
-  letter-spacing: 0.4px;
-  border-radius: 999px;
+  letter-spacing: 0.3px;
+  opacity: 0.88;
 }
 .admin-tools {
   gap: 8px !important;
-  margin: 0 0 14px !important;
-}
-.detail-header {
-  gap: 8px !important;
-  margin-bottom: 16px !important;
-}
-.detail-header .back,
-.detail-header .small-btn {
-  padding: 6px 12px !important;
-  font-size: 12px !important;
-}
-.rule-actions {
-  gap: 6px !important;
-}
-.rule-actions .small-btn {
-  padding: 4px 10px !important;
-  font-size: 11.5px !important;
+  margin: 0 0 12px !important;
 }
 #liveBadge {
-  padding: 5px 10px !important;
-  font-size: 11.5px !important;
-  opacity: 0.85;
+  opacity: 0.72;
 }
 .hud-pill {
-  padding: 6px 12px !important;
-  font-size: 11.5px !important;
-}
-.deck-toolbar .small-btn {
-  padding: 5px 12px !important;
+  padding: 6px 13px !important;
   font-size: 12px !important;
 }
+.deck-toolbar .small-btn {
+  padding: 7px 14px !important;
+  font-size: 13px !important;
+}
+
+/* 默认进入呈现清爽展示态：隐藏规则卡片内的编辑/上传按钮和底部「分段添加规则卡片」 */
+body:not(.edit-rules-open) .rule-actions,
+body:not(.edit-rules-open) .add-rule-card,
+body:not(.edit-rules-open) .photo-del-btn,
+body:not(.edit-rules-open) #editCurrentGame,
+body:not(.edit-rules-open) #addNewGameBtn {
+  display: none !important;
+}
+
+/* 底部管理切换条（不抢主视觉，方便需要改规则时再点开） */
+.rule-footer-manage {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 22px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(232, 201, 145, 0.16);
+}
+body.present-mode .rule-footer-manage {
+  display: none !important;
+}
+
+/* 规则文字与照片尽量大、清晰、适合现场投影与手机阅读 */
+.rule {
+  padding: clamp(24px, 3.8vw, 38px) !important;
+}
+.rule b {
+  font-size: clamp(21px, 3.1vw, 28px) !important;
+}
+.rule p {
+  font-size: clamp(23px, 4vw, 34px) !important;
+  line-height: 1.92 !important;
+  font-weight: 600 !important;
+}
+.rule-photos {
+  gap: 22px !important;
+  margin-top: 24px !important;
+}
+.rule-photo-item img {
+  width: 100% !important;
+  height: auto !important;
+  max-height: 88vh !important;
+  object-fit: contain !important;
+}
+body.present-mode .rule p {
+  font-size: clamp(26px, 4.2vw, 38px) !important;
+}
+body.present-mode .rule-photo-item img {
+  max-height: 90vh !important;
+}
+
 /* 移动端硬件加速与防频闪/丝滑优化 */
 #ambient::before, #ambient::after, .whale-glide, .water-ripples span, .category, .carousel-track {
   -webkit-backface-visibility: hidden;
@@ -882,7 +932,6 @@ body.reveal-ready .carousel-viewport{animation:titleArrival .85s cubic-bezier(.1
   transform: translateZ(0);
 }
 @media (max-width: 820px), (hover: none) and (pointer: coarse) {
-  /* 保留高级琉璃质感同时彻底消除手机闪烁与掉帧 */
   #ambient::before, #ambient::after {
     filter: blur(48px) !important;
     animation: none !important;
@@ -913,12 +962,6 @@ body.reveal-ready .carousel-viewport{animation:titleArrival .85s cubic-bezier(.1
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
-  }
-  .detail-header .small-btn,
-  .detail-header .back,
-  .rule-actions .small-btn {
-    padding: 5px 10px !important;
-    font-size: 11.5px !important;
   }
 }
 
@@ -1070,36 +1113,36 @@ body.reveal-ready .carousel-viewport{animation:titleArrival .85s cubic-bezier(.1
           <div class="card-top"><span class="emoji">🧭</span><span class="found-stamp">✦ FOUND</span></div>
           <span class="number">02 / THEME GAME 1</span>
           <h2>主题游戏 1</h2>
-          <p>点击进入填写游戏名称、规则与上传配图。</p>
-          <div class="card-cta"><span>填写规则</span><span>→</span></div>
+          <p>THEME GAME · 规则与流程</p>
+          <div class="card-cta"><span>查看规则</span><span>→</span></div>
         </button>
         <button class="category" data-key="theme2" data-game-index="0" data-card-id="c2" style="--idx:2">
           <div class="card-top"><span class="emoji">⚔️</span><span class="found-stamp">✦ FOUND</span></div>
           <span class="number">03 / THEME GAME 2</span>
           <h2>主题游戏 2</h2>
-          <p>点击进入填写游戏名称、规则与上传配图。</p>
-          <div class="card-cta"><span>填写规则</span><span>→</span></div>
+          <p>THEME GAME · 规则与流程</p>
+          <div class="card-cta"><span>查看规则</span><span>→</span></div>
         </button>
         <button class="category" data-key="theme3" data-game-index="0" data-card-id="c3" style="--idx:3">
           <div class="card-top"><span class="emoji">🤝</span><span class="found-stamp">✦ FOUND</span></div>
           <span class="number">04 / THEME GAME 3</span>
           <h2>主题游戏 3</h2>
-          <p>点击进入填写游戏名称、规则与上传配图。</p>
-          <div class="card-cta"><span>填写规则</span><span>→</span></div>
+          <p>THEME GAME · 规则与流程</p>
+          <div class="card-cta"><span>查看规则</span><span>→</span></div>
         </button>
         <button class="category" data-key="ice2" data-game-index="0" data-card-id="c4" style="--idx:4">
           <div class="card-top"><span class="emoji">✨</span><span class="found-stamp">✦ FOUND</span></div>
           <span class="number">05 / ICE BREAKER 2</span>
           <h2>破冰 2</h2>
-          <p>点击进入填写游戏名称、规则与上传配图。</p>
-          <div class="card-cta"><span>填写规则</span><span>→</span></div>
+          <p>THEME GAME · 规则与流程</p>
+          <div class="card-cta"><span>查看规则</span><span>→</span></div>
         </button>
         <button class="category" data-key="dedication" data-game-index="0" data-card-id="c5" style="--idx:5">
           <div class="card-top"><span class="emoji">💛</span><span class="found-stamp">✦ FOUND</span></div>
           <span class="number">06 / SPECIAL</span>
           <h2>献心礼</h2>
-          <p>点击进入填写环节内容、流程与上传配图。</p>
-          <div class="card-cta"><span>填写内容</span><span>→</span></div>
+          <p>SPECIAL · 环节与流程</p>
+          <div class="card-cta"><span>查看内容</span><span>→</span></div>
         </button>
       </div>
     </div>
@@ -1161,6 +1204,9 @@ body.reveal-ready .carousel-viewport{animation:titleArrival .85s cubic-bezier(.1
           <button class="small-btn" id="nextStepBtn" type="button" style="background:linear-gradient(135deg,#f3d79e,#c89d58);color:#081626;font-weight:700">揭晓下一条 →</button>
           <button class="small-btn" id="exitPresentBtn" type="button">✕ 退出简报</button>
         </div>
+      </div>
+      <div class="rule-footer-manage" id="ruleFooterManage">
+        <button class="small-btn" id="toggleEditToolsBtn" type="button">✏️ 管理 / 修改规则</button>
       </div>
     </article>
   </section>
@@ -1677,7 +1723,7 @@ function patchActiveDetailSilently(g) {
     const card = existingCards[idx];
     if (!card) return;
     const nextTitle = row.label || '📜 游戏规则';
-    const nextText = row.value ? row.value : (isGuestReadOnly ? '（暂未填写内容）' : '（点击右上角「✏️ 填写 / 修改规则」直接输入规则内容，或点「📷 上传照片」插入图解）');
+    const nextText = row.value ? row.value : (isGuestReadOnly ? '' : '');
     const bEl = card.querySelector('.rule-header-bar b');
     const pEl = card.querySelector(':scope > p');
     let changed = false;
@@ -1982,7 +2028,7 @@ function showGame(g, skipScroll = false) {
     const editBtn = document.createElement('button'); editBtn.type = 'button'; editBtn.className = 'small-btn'; editBtn.textContent = '✏️ 填写 / 修改规则';
     editBtn.style.cssText = 'padding:4px 10px;font-size:11.5px;background:rgba(232,201,145,.16);border-color:rgba(232,201,145,.5)';
     const p = document.createElement('p');
-    p.textContent = row.value ? row.value : (isGuestReadOnly ? '（暂未填写内容）' : '（点击右上角「✏️ 填写 / 修改规则」直接输入规则内容，或点「📷 上传照片」插入图解）');
+    p.textContent = row.value ? row.value : (isGuestReadOnly ? '' : '');
     const photoGallery = document.createElement('div'); photoGallery.className = 'rule-photos';
     const renderRowPhotos = () => {
       photoGallery.innerHTML = '';
@@ -2016,7 +2062,7 @@ function showGame(g, skipScroll = false) {
     let rowCloudTimer = null;
     const persistLocalNow = () => {
       row.label = labelInput.value.trim() || row.label || '📜 游戏规则'; row.value = ta.value;
-      p.textContent = row.value ? row.value : '（点击右上角「✏️ 填写 / 修改规则」直接输入规则内容，或点「📷 上传照片」插入图解）';
+      p.textContent = row.value ? row.value : '';
       strong.textContent = row.label; syncGameFieldsFromRows(g); lastLocalSaveTs = Date.now();
       try { lastAppliedSignature = JSON.stringify(serializeSampleForSync()); } catch (e) {}
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(sample)); } catch (e) {}
@@ -2145,6 +2191,16 @@ if (document.getElementById('importData')) document.getElementById('importData')
   document.getElementById('pinSubmitBtn')?.addEventListener('click', submitPin);
   document.getElementById('pinInput')?.addEventListener('keydown', e => { if (e.key === 'Enter') submitPin(); });
   checkPinGate(); setStatusText(syncCfg.mode === 'supabase' ? '🟡 正在连接实时房间...' : '📱 本地实时'); connectRealtimeListeners(); pullFromCloud(true).catch(() => {});
+})();
+
+(function initEditToolsToggle() {
+  const btn = document.getElementById('toggleEditToolsBtn');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    const isOpen = document.body.classList.toggle('edit-rules-open');
+    btn.textContent = isOpen ? '✓ 完成修改（隐藏编辑按钮）' : '✏️ 管理 / 修改规则';
+    if (!isOpen && typeof window.flushPendingEdits === 'function') window.flushPendingEdits();
+  });
 })();
 </script>
 </body>
