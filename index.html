@@ -841,6 +841,26 @@ body.reveal-ready .carousel-viewport{animation:titleArrival .85s cubic-bezier(.1
   <button id="introTorch" aria-label="Turn on flashlight">🔦</button>
   <div id="introHint">CLICK TO TURN ON THE LIGHT</div>
 </div>
+<script>
+/* 独立开场手电筒：优先绑定，不受后续任何脚本影响 */
+(function () {
+  const cover = document.getElementById('introBlackout');
+  const torch = document.getElementById('introTorch');
+  const flash = document.getElementById('introFlash');
+  if (!cover || !torch || !flash) return;
+  torch.addEventListener('click', () => {
+    document.body.classList.remove('intro-locked');
+    flash.classList.add('spread');
+    cover.classList.add('revealed');
+    window.setTimeout(() => {
+      cover.remove();
+      flash.remove();
+      document.body.classList.add('reveal-ready');
+      if (typeof snapToCard === 'function') snapToCard(0);
+    }, 650);
+  }, { once: true });
+})();
+</script>
 
 <div id="cardPortalOverlay" aria-hidden="true">
   <div class="portal-emblem">
@@ -1139,24 +1159,7 @@ alter publication supabase_realtime add table public.found_game_hub;</textarea>
 </footer>
 
 <script>
-/* 1. 开场手电筒：独立放在最顶部，确保 100% 优先绑定，不被任何后续逻辑阻塞 */
-(function () {
-  const cover = document.getElementById('introBlackout');
-  const torch = document.getElementById('introTorch');
-  const flash = document.getElementById('introFlash');
-  if (!cover || !torch || !flash) return;
-  torch.addEventListener('click', () => {
-    document.body.classList.remove('intro-locked');
-    flash.classList.add('spread');
-    cover.classList.add('revealed');
-    window.setTimeout(() => {
-      cover.remove();
-      flash.remove();
-      document.body.classList.add('reveal-ready');
-      if (typeof snapToCard === 'function') snapToCard(0);
-    }, 650);
-  }, { once: true });
-})();
+
 
 /* 2. 数据初始化（全局仅声明一次 STORAGE_KEY） */
 const STORAGE_KEY = "foundGameHubData_v3";
@@ -1951,4 +1954,4 @@ function showGame(g, skipScroll = false) {
     if (!row.isBase) {
       const delBtn = document.createElement('button'); delBtn.type = 'button'; delBtn.className = 'small-btn'; delBtn.textContent = '🗑️ 删除';
       delBtn.style.cssText = 'padding:7px 13px;font-size:13.5px;color:#ff9b9b;border-color:rgba(255,123,123,.45)';
-      delBtn.onclick = () => { if (confirm('确定删除「' + row.label + '」这一栏吗？')) { rows.splice(rowIdx, 1); syncGameFieldsFromRows(g); save(); sho
+      delBtn.onclick = () => { if (confirm('确定删除「' + row.label + '」这一栏吗？')) { rows.splice(rowIdx, 1); syncGameFieldsFromRows(g); save();
