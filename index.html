@@ -145,7 +145,7 @@ button{font:inherit}
     rgba(3,9,18,.96) 76%);
   backdrop-filter:blur(14px);
   -webkit-backdrop-filter:blur(14px);
-  transition:opacity .32s ease,visibility .32s ease;
+  transition:opacity .18s ease,visibility .18s ease;will-change:opacity;
 }
 #cardPortalOverlay.active{opacity:1;visibility:visible}
 .portal-emblem{
@@ -1636,12 +1636,24 @@ document.getElementById('videoLightboxClose')?.addEventListener('click', e => {
 });
 
 
+let portalTimerA = null, portalTimerB = null;
+function hideCardPortal() {
+  const overlay = document.getElementById('cardPortalOverlay');
+  if (!overlay) return;
+  overlay.classList.remove('active');
+  overlay.style.pointerEvents = 'none';
+}
 function triggerCardPortal(emoji, kicker, title, originEl, callback) {
   const overlay = document.getElementById('cardPortalOverlay');
-  if (!overlay) { callback(); return; }
-  document.getElementById('portalEmoji').textContent = emoji || '✦';
-  document.getElementById('portalKicker').textContent = kicker || 'FOUND · GAME RULES';
-  document.getElementById('portalTitle').textContent = title || 'LOADING';
+  if (portalTimerA) { clearTimeout(portalTimerA); portalTimerA = null; }
+  if (portalTimerB) { clearTimeout(portalTimerB); portalTimerB = null; }
+  if (!overlay) { try { callback(); } catch (e) { console.error(e); } return; }
+  const pe = document.getElementById('portalEmoji');
+  const pk = document.getElementById('portalKicker');
+  const pt = document.getElementById('portalTitle');
+  if (pe) pe.textContent = emoji || '✦';
+  if (pk) pk.textContent = kicker || 'FOUND · GAME RULES';
+  if (pt) pt.textContent = title || 'LOADING';
   if (originEl) {
     const rect = originEl.getBoundingClientRect();
     overlay.style.setProperty('--px', (rect.left + rect.width / 2) + 'px');
@@ -1651,11 +1663,16 @@ function triggerCardPortal(emoji, kicker, title, originEl, callback) {
     overlay.style.setProperty('--py', '50%');
   }
   overlay.classList.add('active');
-  setTimeout(() => {
-    callback();
-    setTimeout(() => overlay.classList.remove('active'), 220);
-  }, 340);
+  portalTimerA = setTimeout(() => {
+    try { callback(); } catch (err) { console.error('Portal callback error:', err); }
+    finally {
+      portalTimerB = setTimeout(hideCardPortal, 140);
+    }
+  }, 180);
+  // Hard failsafe: never let overlay stay stuck under any circumstance
+  setTimeout(hideCardPortal, 900);
 }
+document.getElementById('cardPortalOverlay')?.addEventListener('click', hideCardPortal);
 
 let isPresentMode = false, isStepRevealMode = false, currentRevealStep = 0;
 function updatePresentationSteps() {
@@ -2310,13 +2327,18 @@ function showGame(g, skipScroll = false) {
         const item = document.createElement('div'); item.className = 'rule-photo-item';
         const img = document.createElement('img'); img.src = src; img.alt = row.label + ' 配图 ' + (pIdx + 1); img.onclick = () => openLightbox(src);
         const del = document.createElement('button'); del.type = 'button'; del.className = 'photo-del-btn'; del.title = '删除这张照片'; del.textContent = '✕';
-        del.onclick = ev => { ev.stopPropagation(); if (confirm('确定删除这张照片吗？')) { row.photos.splice(pIdx, 1); syncGameFieldsFromRows(g); save(); renderRowPhotos();
+        del.onclick = ev => { ev.stopPropagation(); if (confirm('确定删除这张照片吗？')) { row.photos.splice(pIdx, 1); syncGameFieldsFromRows(g); save(); renderRowPhotos(); } };
+        item.append(img, del); photoGallery.appendChild(item);
+      });
+    };
+    renderRowPhotos();
+
     const videoGallery = document.createElement('div'); videoGallery.className = 'rule-videos';
     const renderRowVideos = () => {
       videoGallery.innerHTML = '';
       row.videos.forEach((src, vIdx) => {
         const item = document.createElement('div'); item.className = 'rule-video-item';
-        const vid = document.createElement('video'); vid.src = src; vid.muted = true; vid.playsInline = true; vid.preload = 'metadata';
+        const vid = document.createElement('video'); vid.src = src; vid.muted = true; vid.playsInline = true; vid.setAttribute('webkit-playsinline', ''); vid.preload = 'metadata';
         const overlay = document.createElement('div'); overlay.className = 'video-play-overlay';
         const playBtn = document.createElement('div'); playBtn.className = 'video-play-btn'; playBtn.textContent = '▶';
         const badge = document.createElement('div'); badge.className = 'video-badge-label'; badge.textContent = '点击全屏播放视频';
@@ -2344,11 +2366,7 @@ function showGame(g, skipScroll = false) {
         syncGameFieldsFromRows(g); save(); renderRowVideos();
       } catch (err) { alert('视频添加失败：' + (err.message || err)); }
       finally { videoInput.value = ''; uploadVideoBtn.disabled = false; uploadVideoBtn.textContent = '🎬 上传视频'; }
-    }; } };
-        item.append(img, del); photoGallery.appendChild(item);
-      });
     };
-    renderRowPhotos();
     photoInput.onchange = async e => {
       const files = Array.from(e.target.files || []); if (!files.length) return;
       uploadBtn.disabled = true; uploadBtn.textContent = '⏳ 处理中...';
