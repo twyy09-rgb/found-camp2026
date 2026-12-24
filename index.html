@@ -1363,12 +1363,14 @@ body.present-mode .video-del-btn {
   </section>
 
   <section id="catalog">
-    <div class="topbar">
-      <button class="back" id="backHome">← 返回首页</button>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <span id="liveBadge" class="small-btn" style="cursor:default;font-size:13px;padding:8px 13px">🟡 连接实时房间中...</span>
+     <div class="topbar">
+    <button class="back" id="backHome">← 返回首页</button>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+       <button class="small-btn" id="openCloudBtn" type="button">☁️ 同步与分享</button>
+       <span id="liveBadge" class="small-btn" style="cursor:default;font-size:13px;padding:8px 13px">🟡 连接实时房间中...</span>
       </div>
     </div>
+
     <h2 class="catalog-title" id="catTitle"></h2>
     <p class="catalog-desc" id="catDesc"></p>
     <div class="admin-tools">
