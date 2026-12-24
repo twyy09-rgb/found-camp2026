@@ -2525,7 +2525,14 @@ if (document.getElementById('importData')) document.getElementById('importData')
   document.getElementById('pinSubmitBtn')?.addEventListener('click', submitPin);
   document.getElementById('pinInput')?.addEventListener('keydown', e => { if (e.key === 'Enter') submitPin(); });
   checkPinGate(); setStatusText(syncCfg.mode === 'supabase' ? '🟡 正在连接实时房间...' : '📱 本地实时'); connectRealtimeListeners(); pullFromCloud(true).catch(() => {});
-})();
+})();  // 静默后台轮询：每 5 秒在后台悄悄比对一次，有变化才局部替换，完全不刷新页面
+  if (!window.__silentPullTimer) {
+    window.__silentPullTimer = setInterval(() => {
+      if (document.hidden || isApplyingRemote) return;
+      pullFromCloud(true).catch(() => {});
+    }, 3000);
+  }
+
 
 (function initEditToolsToggle() {
   const btn = document.getElementById('toggleEditToolsBtn');
