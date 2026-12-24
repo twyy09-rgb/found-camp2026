@@ -612,7 +612,7 @@ main{width:100%;max-width:1460px;margin:auto}
   transform:translateY(-3px);
   border-color:#ffe7b3;
 }
-.rule-photo-item img{
+.rule-photo-item{display:block!important;visibility:visible!important;opacity:1!important}.rule-photo-item img{
   display:block;
   width:100%;
   height:auto;
@@ -1734,7 +1734,7 @@ function patchActiveDetailSilently(g) {
     if (gallery) {
       const photos = Array.isArray(row.photos) ? row.photos : [];
       const curImgs = Array.from(gallery.querySelectorAll('img')).map(im => im.getAttribute('src') || '');
-      const samePhotos = curImgs.length === photos.length && curImgs.every((s, i) => s === photos[i]);
+      const samePhotos = (photos.length === 0 && curImgs.length > 0 && Date.now() - lastLocalSaveTs < 15000) || (curImgs.length === photos.length && curImgs.every((s, i) => s === photos[i]));
       if (!samePhotos) {
         changed = true;
         gallery.innerHTML = '';
@@ -1761,7 +1761,7 @@ function flushRemotePayload() {
   const sourceLabel = pendingRemoteLabel;
   pendingRemotePayload = null;
   if (!incoming || typeof incoming !== 'object') return;
-  if (Date.now() - lastLocalSaveTs < 1500) return;
+  if (Date.now() - lastLocalSaveTs < 12000) return;
 
   const incomingSig = JSON.stringify(incoming);
   if (incomingSig === lastAppliedSignature || incomingSig === JSON.stringify(serializeSampleForSync())) {
@@ -1778,7 +1778,23 @@ function flushRemotePayload() {
           ...sample[k],
           title: typeof incoming[k].title === 'string' ? incoming[k].title : sample[k].title,
           desc: typeof incoming[k].desc === 'string' ? incoming[k].desc : sample[k].desc,
-          games: incoming[k].games.map(g => ({ ...g }))
+          games: incoming[k].games.map((g, gi) => {
+            const localG = sample[k]?.games?.[gi] || (sample[k]?.games || []).find(x => x && x.name === g.name);
+            const merged = { ...g };
+            if ((!Array.isArray(merged.photos) || !merged.photos.length) && localG && Array.isArray(localG.photos) && localG.photos.length) {
+              merged.photos = [...localG.photos];
+            }
+            if (localG && Array.isArray(localG.extraRows) && Array.isArray(merged.extraRows)) {
+              merged.extraRows = merged.extraRows.map((er, ei) => {
+                const ler = localG.extraRows[ei];
+                if (ler && (!Array.isArray(er.photos) || !er.photos.length) && Array.isArray(ler.photos) && ler.photos.length) {
+                  return { ...er, photos: [...ler.photos] };
+                }
+                return er;
+              });
+            }
+            return merged;
+          })
         };
       }
     });
@@ -1815,7 +1831,7 @@ function flushRemotePayload() {
 
 function applyIncomingData(incoming, sourceLabel = '云端') {
   if (!incoming || typeof incoming !== 'object') return;
-  if (Date.now() - lastLocalSaveTs < 1500) return;
+  if (Date.now() - lastLocalSaveTs < 12000) return;
   pendingRemotePayload = incoming;
   pendingRemoteLabel = sourceLabel;
   if (remoteApplyTimer) clearTimeout(remoteApplyTimer);
@@ -2044,7 +2060,7 @@ function showGame(g, skipScroll = false) {
     photoInput.onchange = async e => {
       const files = Array.from(e.target.files || []); if (!files.length) return;
       uploadBtn.disabled = true; uploadBtn.textContent = '⏳ 处理中...';
-      try { for (const f of files) row.photos.push(await compressImageFile(f, 1280, 0.82)); syncGameFieldsFromRows(g); save(); renderRowPhotos(); }
+      try { for (const f of files) row.photos.push(await compressImageFile(f, 960, 0.72)); syncGameFieldsFromRows(g); save(); renderRowPhotos(); }
       catch (err) { alert('照片上传失败：' + (err.message || err)); }
       finally { photoInput.value = ''; uploadBtn.disabled = false; uploadBtn.textContent = '📷 上传照片'; }
     };
@@ -2116,7 +2132,7 @@ document.getElementById('adminToggle')?.addEventListener('click', () => {}) || t
 document.getElementById('saveGame').onclick = () => {
   const key = document.getElementById('fCategory').value, g = { name: document.getElementById('fName').value.trim(), rules: document.getElementById('fRules').value, photos: [] };
   if (!g.name) { alert('请先填写游戏名称'); return; }
-  if (key === currentKey && editing !== null) { const prev = sample[key].games[editing]; if (prev && Array.isArray(prev.photos)) g.photos = prev.photos; if (prev && Array.isArray(prev.extraRows)) g.extraRows = prev.extraRows; sample[key].games[editing] = g; }
+  if (key === currentKey && editing !== null) { const prev = sample[key].games[editing]; if (prev && Array.isArray(prev.photos)) g.photos = [...prev.photos]; if (prev && Array.isArray(prev.extraRows)) g.extraRows = [...prev.extraRows]; if (prev && Array.isArray(prev._rows)) { const r0 = prev._rows.find(r => r.isBase && r.key === 'rules'); if (r0) { r0.value = g.rules; if (!g.photos.length && Array.isArray(r0.photos)) g.photos = [...r0.photos]; } g._rows = prev._rows; } sample[key].games[editing] = g; }
   else sample[key].games.push(g);
   save(); document.getElementById('adminForm').style.display = 'none'; const updatedObj = (key === currentKey && editing !== null) ? sample[key].games[editing] : g; editing = null;
   if (key !== currentKey) openCategory(key); else { renderGames(); if (document.getElementById('detail').style.display === 'block' && updatedObj) showGame(updatedObj); }
@@ -2126,7 +2142,7 @@ let formAutoTimer = null;
 const commitAdminFormSilently = () => {
   const nameVal = document.getElementById('fName').value.trim(); if (!nameVal) return;
   const key = document.getElementById('fCategory').value, g = { name: nameVal, rules: document.getElementById('fRules').value, photos: [] };
-  if (key === currentKey && editing !== null) { const prev = sample[key].games[editing]; if (prev && Array.isArray(prev.photos)) g.photos = prev.photos; if (prev && Array.isArray(prev.extraRows)) g.extraRows = prev.extraRows; sample[key].games[editing] = g; activeGameObj = g; if (document.getElementById('detail').style.display === 'block') document.getElementById('detailTitle').textContent = g.name; save(); }
+  if (key === currentKey && editing !== null) { const prev = sample[key].games[editing]; if (prev && Array.isArray(prev.photos)) g.photos = [...prev.photos]; if (prev && Array.isArray(prev.extraRows)) g.extraRows = [...prev.extraRows]; if (prev && Array.isArray(prev._rows)) { const r0 = prev._rows.find(r => r.isBase && r.key === 'rules'); if (r0) { r0.value = g.rules; if (!g.photos.length && Array.isArray(r0.photos)) g.photos = [...r0.photos]; } g._rows = prev._rows; } sample[key].games[editing] = g; activeGameObj = g; if (document.getElementById('detail').style.display === 'block') document.getElementById('detailTitle').textContent = g.name; save(); }
 };
 ['fName', 'fRules'].forEach(id => document.getElementById(id)?.addEventListener('input', () => { if (editing === null) return; if (formAutoTimer) clearTimeout(formAutoTimer); formAutoTimer = setTimeout(commitAdminFormSilently, 900); }));
 document.getElementById('cancelEdit').onclick = () => { if (formAutoTimer) clearTimeout(formAutoTimer); editing = null; document.getElementById('adminForm').style.display = 'none'; };
