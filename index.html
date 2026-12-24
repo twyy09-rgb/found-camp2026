@@ -1636,8 +1636,11 @@ document.getElementById('videoLightboxClose')?.addEventListener('click', e => {
 });
 
 
-let portalTimerA = null, portalTimerB = null;
+let portalTimerA = null, portalTimerB = null, portalFailsafe = null;
 function hideCardPortal() {
+  if (portalTimerA) { clearTimeout(portalTimerA); portalTimerA = null; }
+  if (portalTimerB) { clearTimeout(portalTimerB); portalTimerB = null; }
+  if (portalFailsafe) { clearTimeout(portalFailsafe); portalFailsafe = null; }
   const overlay = document.getElementById('cardPortalOverlay');
   if (!overlay) return;
   overlay.classList.remove('active');
@@ -1645,32 +1648,47 @@ function hideCardPortal() {
 }
 function triggerCardPortal(emoji, kicker, title, originEl, callback) {
   const overlay = document.getElementById('cardPortalOverlay');
-  if (portalTimerA) { clearTimeout(portalTimerA); portalTimerA = null; }
-  if (portalTimerB) { clearTimeout(portalTimerB); portalTimerB = null; }
-  if (!overlay) { try { callback(); } catch (e) { console.error(e); } return; }
-  const pe = document.getElementById('portalEmoji');
-  const pk = document.getElementById('portalKicker');
-  const pt = document.getElementById('portalTitle');
-  if (pe) pe.textContent = emoji || '✦';
-  if (pk) pk.textContent = kicker || 'FOUND · GAME RULES';
-  if (pt) pt.textContent = title || 'LOADING';
-  if (originEl) {
+  if (!overlay) {
+    try { callback(); } catch (err) { console.error(err); }
+    return;
+  }
+  hideCardPortal();
+
+  const emEl = document.getElementById('portalEmoji');
+  const kkEl = document.getElementById('portalKicker');
+  const ttEl = document.getElementById('portalTitle');
+  if (emEl) emEl.textContent = emoji || '✦';
+  if (kkEl) kkEl.textContent = kicker || 'FOUND · GAME RULES';
+  if (ttEl) ttEl.textContent = title || 'GAME RULES';
+
+  if (originEl && typeof originEl.getBoundingClientRect === 'function') {
     const rect = originEl.getBoundingClientRect();
-    overlay.style.setProperty('--px', (rect.left + rect.width / 2) + 'px');
-    overlay.style.setProperty('--py', (rect.top + rect.height / 2) + 'px');
+    overlay.style.setProperty('--px', Math.round(rect.left + rect.width / 2) + 'px');
+    overlay.style.setProperty('--py', Math.round(rect.top + rect.height / 2) + 'px');
   } else {
     overlay.style.setProperty('--px', '50%');
     overlay.style.setProperty('--py', '50%');
   }
+
+  overlay.style.display = 'flex';
+  overlay.style.pointerEvents = 'auto';
+  // Force reflow so transition always plays cleanly
+  void overlay.offsetWidth;
   overlay.classList.add('active');
+
   portalTimerA = setTimeout(() => {
-    try { callback(); } catch (err) { console.error('Portal callback error:', err); }
-    finally {
-      portalTimerB = setTimeout(hideCardPortal, 140);
-    }
-  }, 180);
-  // Hard failsafe: never let overlay stay stuck under any circumstance
-  setTimeout(hideCardPortal, 900);
+    try { callback(); } catch (err) { console.error('Open error:', err); }
+    portalTimerB = setTimeout(() => {
+      overlay.classList.remove('active');
+      overlay.style.pointerEvents = 'none';
+    }, 260);
+  }, 340);
+
+  // Failsafe: guarantee overlay never gets stuck
+  portalFailsafe = setTimeout(() => {
+    overlay.classList.remove('active');
+    overlay.style.pointerEvents = 'none';
+  }, 1100);
 }
 document.getElementById('cardPortalOverlay')?.addEventListener('click', hideCardPortal);
 
@@ -2222,312 +2240,4 @@ function connectRealtimeListeners() {
       };
       sbSocket.onclose = () => { setStatusText('🟡 连接断开，重连中...'); setTimeout(() => { if (syncCfg.mode === 'supabase') connectRealtimeListeners(); }, 3000); };
     } catch (e) {}
-  } else if (syncCfg.mode === 'custom_rest' && syncCfg.customUrl) {
-    pollTimer = setInterval(() => pullFromCloud(true).catch(() => {}), 6000);
-  }
-}
-
-document.addEventListener('visibilitychange', () => { if (!document.hidden) pullFromCloud(true).catch(() => {}); });
-window.addEventListener('focus', () => pullFromCloud(true).catch(() => {}));
-
-function showCloudMsg(msg, isErr) { const el = document.getElementById('cloudMsg'); if (!el) return; el.textContent = msg; el.style.color = isErr ? '#ff9b9b' : '#9fe8b8'; }
-window.flushPendingEdits = function () { pendingFlushCallbacks.slice().forEach(fn => { try { fn(); } catch (e) {} }); };
-function save() {
-  lastLocalSaveTs = Date.now();
-  try { lastAppliedSignature = JSON.stringify(serializeSampleForSync()); } catch (e) {}
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(sample)); }
-  catch (e) { alert('本地存储空间不足，请尝试删除部分较大的照片后再试。'); }
-  if (!isApplyingRemote) pushToCloud(true).catch(err => setStatusText('⚠️ 仅存本机（' + String(err.message || err).slice(0, 28) + '）'));
-}
-
-function openCategory(key) {
-  currentKey = key; const c = sample[key]; if (!c) return;
-  document.getElementById("catTitle").textContent = c.title; document.getElementById("catDesc").textContent = c.desc;
-  document.getElementById('home').style.display = 'none'; document.getElementById('welcome').style.display = 'none';
-  document.getElementById('catalog').style.display = 'block'; document.getElementById('detail').style.display = 'none';
-  document.getElementById('gameGrid').style.display = 'grid'; renderGames(); window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-function openStandaloneGame(key, index = 0) {
-  const cat = sample[key]; if (!cat) return; currentKey = key;
-  if (!Array.isArray(cat.games) || !cat.games.length) cat.games = [{ name: cat.title, rules: "", photos: [] }];
-  const g = cat.games[index] || cat.games[0];
-  document.getElementById('home').style.display = 'none'; document.getElementById('welcome').style.display = 'none';
-  document.getElementById('catalog').style.display = 'block'; document.getElementById('catTitle').textContent = cat.title;
-  document.getElementById('catDesc').textContent = cat.desc; document.getElementById('gameGrid').style.display = 'none';
-  document.getElementById('detail').style.display = 'none'; showGame(g); window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-function renderGames() {
-  const grid = document.getElementById('gameGrid'); grid.innerHTML = ''; const games = sample[currentKey]?.games || [];
-  if (!games.length) { const p = document.createElement('p'); p.textContent = '点击上方「➕ 新增游戏」即可添加本分类的游戏规则。'; p.style.color = '#b8c5d4'; grid.appendChild(p); }
-  games.forEach((g, idx) => {
-    const wrap = document.createElement('div'), b = document.createElement('button'); b.className = 'game-card'; b.style.width = '100%';
-    b.innerHTML = `<small>GAME ${String(idx + 1).padStart(2, '0')}</small><h3></h3><p>点击进入填写或查看规则 →</p>`;
-    b.querySelector('h3').textContent = g.name;
-    b.onclick = () => triggerCardPortal('🎮', 'GAME ' + String(idx + 1).padStart(2, '0'), g.name, b, () => showGame(g));
-    wrap.appendChild(b);
-    if (!isGuestReadOnly && document.getElementById('adminForm').style.display === 'block') {
-      const a = document.createElement('div'); a.className = 'game-actions';
-      const edit = document.createElement('button'); edit.textContent = '编辑'; edit.onclick = () => fillForm(g, idx);
-      const del = document.createElement('button'); del.textContent = '删除'; del.onclick = () => { if (confirm('确定删除这个游戏？')) { sample[currentKey].games.splice(idx, 1); save(); renderGames() } };
-      a.append(edit, del); wrap.appendChild(a);
-    }
-    grid.appendChild(wrap);
-  });
-}
-
-let activeGameObj = null;
-function sanitizeRuleText(val) { return (typeof val === 'string' && !/<\/?(?:script|style|html|body)|@media|#categories\s*\{|\.category\s*\{/i.test(val)) ? val : ''; }
-function ensureGameRows(g) {
-  if (!Array.isArray(g._rows)) {
-    const rows = [], combinedLegacy = [g.rules, g.how, g.goal, g.props, g.win].map(sanitizeRuleText).filter(Boolean).join('\n\n');
-    rows.push({ id: 'rules', label: '📜 游戏规则', value: sanitizeRuleText(g.rules) || combinedLegacy || '', photos: Array.isArray(g.photos) ? [...g.photos] : [], videos: Array.isArray(g.videos) ? [...g.videos] : [], isBase: true, key: 'rules' });
-    if (Array.isArray(g.extraRows)) g.extraRows.forEach((er, idx) => rows.push({ id: er.id || ('extra_' + idx), label: er.label || '补充规则', value: sanitizeRuleText(er.value), photos: Array.isArray(er.photos) ? [...er.photos] : [], videos: Array.isArray(er.videos) ? [...er.videos] : [], isBase: false }));
-    g._rows = rows;
-  }
-  return g._rows;
-}
-function syncGameFieldsFromRows(g) {
-  const rows = ensureGameRows(g), found = rows.find(r => r.isBase && r.key === 'rules');
-  g.rules = found ? found.value : ''; g.photos = found && Array.isArray(found.photos) ? [...found.photos] : []; g.videos = found && Array.isArray(found.videos) ? [...found.videos] : [];
-  delete g.time; delete g.props; delete g.goal; delete g.how; delete g.win;
-  g.extraRows = rows.filter(r => !r.isBase).map(r => ({ id: r.id, label: r.label, value: r.value, photos: Array.isArray(r.photos) ? [...r.photos] : [], videos: Array.isArray(r.videos) ? [...r.videos] : [] }));
-}
-
-function showGame(g, skipScroll = false) {
-  pendingFlushCallbacks = [];
-  if (g && sample[currentKey] && Array.isArray(sample[currentKey].games)) {
-    const live = sample[currentKey].games.find(x => x === g) || sample[currentKey].games.find(x => x && x.name === g.name);
-    if (live) g = live;
-  }
-  activeGameObj = g; const rows = ensureGameRows(g);
-  document.getElementById('detailTitle').textContent = g.name;
-  const host = document.getElementById('ruleGrid'); host.innerHTML = '';
-
-  rows.forEach((row, rowIdx) => {
-    if (!Array.isArray(row.photos)) row.photos = [];
-    if (!Array.isArray(row.videos)) row.videos = [];
-    const d = document.createElement('div'); d.className = 'rule'; d.style.position = 'relative'; d.style.setProperty('--i', skipScroll ? 0 : rowIdx);
-    const topBar = document.createElement('div'); topBar.className = 'rule-header-bar';
-    const strong = document.createElement('b'); strong.textContent = row.label;
-    const actions = document.createElement('div'); actions.className = 'rule-actions'; actions.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
-    const photoInput = document.createElement('input'); photoInput.type = 'file'; photoInput.accept = 'image/*'; photoInput.multiple = true; photoInput.style.display = 'none';
-    const uploadBtn = document.createElement('button'); uploadBtn.type = 'button'; uploadBtn.className = 'small-btn'; uploadBtn.textContent = '📷 上传照片';
-    uploadBtn.style.cssText = 'padding:4px 10px;font-size:11.5px;background:rgba(120,195,240,.18);border-color:rgba(155,214,248,.52)'; uploadBtn.onclick = () => photoInput.click();
-    const videoInput = document.createElement('input'); videoInput.type = 'file'; videoInput.accept = 'video/*'; videoInput.multiple = true; videoInput.style.display = 'none';
-    const uploadVideoBtn = document.createElement('button'); uploadVideoBtn.type = 'button'; uploadVideoBtn.className = 'small-btn'; uploadVideoBtn.textContent = '🎬 上传视频';
-    uploadVideoBtn.style.cssText = 'padding:4px 10px;font-size:11.5px;background:rgba(232,201,145,.18);border-color:rgba(232,201,145,.55)'; uploadVideoBtn.onclick = () => videoInput.click();
-    const editBtn = document.createElement('button'); editBtn.type = 'button'; editBtn.className = 'small-btn'; editBtn.textContent = '✏️ 填写 / 修改规则';
-    editBtn.style.cssText = 'padding:4px 10px;font-size:11.5px;background:rgba(232,201,145,.16);border-color:rgba(232,201,145,.5)';
-    const p = document.createElement('p');
-    p.textContent = row.value ? row.value : (isGuestReadOnly ? '' : '');
-    const photoGallery = document.createElement('div'); photoGallery.className = 'rule-photos';
-    const renderRowPhotos = () => {
-      photoGallery.innerHTML = '';
-      row.photos.forEach((src, pIdx) => {
-        const item = document.createElement('div'); item.className = 'rule-photo-item';
-        const img = document.createElement('img'); img.src = src; img.alt = row.label + ' 配图 ' + (pIdx + 1); img.onclick = () => openLightbox(src);
-        const del = document.createElement('button'); del.type = 'button'; del.className = 'photo-del-btn'; del.title = '删除这张照片'; del.textContent = '✕';
-        del.onclick = ev => { ev.stopPropagation(); if (confirm('确定删除这张照片吗？')) { row.photos.splice(pIdx, 1); syncGameFieldsFromRows(g); save(); renderRowPhotos(); } };
-        item.append(img, del); photoGallery.appendChild(item);
-      });
-    };
-    renderRowPhotos();
-
-    const videoGallery = document.createElement('div'); videoGallery.className = 'rule-videos';
-    const renderRowVideos = () => {
-      videoGallery.innerHTML = '';
-      row.videos.forEach((src, vIdx) => {
-        const item = document.createElement('div'); item.className = 'rule-video-item';
-        const vid = document.createElement('video'); vid.src = src; vid.muted = true; vid.playsInline = true; vid.setAttribute('webkit-playsinline', ''); vid.preload = 'metadata';
-        const overlay = document.createElement('div'); overlay.className = 'video-play-overlay';
-        const playBtn = document.createElement('div'); playBtn.className = 'video-play-btn'; playBtn.textContent = '▶';
-        const badge = document.createElement('div'); badge.className = 'video-badge-label'; badge.textContent = '点击全屏播放视频';
-        overlay.append(playBtn, badge);
-        const del = document.createElement('button'); del.type = 'button'; del.className = 'video-del-btn'; del.title = '删除这个视频'; del.textContent = '✕';
-        del.onclick = ev => { ev.stopPropagation(); if (confirm('确定删除这个视频吗？')) { row.videos.splice(vIdx, 1); syncGameFieldsFromRows(g); save(); renderRowVideos(); } };
-        item.onclick = () => openVideoLightbox(src);
-        item.append(vid, overlay, del); videoGallery.appendChild(item);
-      });
-    };
-    renderRowVideos();
-    videoInput.onchange = async e => {
-      const files = Array.from(e.target.files || []); if (!files.length) return;
-      uploadVideoBtn.disabled = true; uploadVideoBtn.textContent = '⏳ 处理中...';
-      try {
-        for (const f of files) {
-          const dataUrl = await new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = ev => resolve(ev.target.result);
-            reader.onerror = () => reject(new Error('读取视频失败'));
-            reader.readAsDataURL(f);
-          });
-          row.videos.push(dataUrl);
-        }
-        syncGameFieldsFromRows(g); save(); renderRowVideos();
-      } catch (err) { alert('视频添加失败：' + (err.message || err)); }
-      finally { videoInput.value = ''; uploadVideoBtn.disabled = false; uploadVideoBtn.textContent = '🎬 上传视频'; }
-    };
-    photoInput.onchange = async e => {
-      const files = Array.from(e.target.files || []); if (!files.length) return;
-      uploadBtn.disabled = true; uploadBtn.textContent = '⏳ 处理中...';
-      try { for (const f of files) row.photos.push(await compressImageFile(f, 960, 0.72)); syncGameFieldsFromRows(g); save(); renderRowPhotos(); }
-      catch (err) { alert('照片上传失败：' + (err.message || err)); }
-      finally { photoInput.value = ''; uploadBtn.disabled = false; uploadBtn.textContent = '📷 上传照片'; }
-    };
-    const editorBox = document.createElement('div'); editorBox.style.cssText = 'display:none;margin-top:10px';
-    const labelInput = document.createElement('input'); labelInput.type = 'text'; labelInput.value = row.label; labelInput.placeholder = '栏目标题（例如：游戏规则）';
-    labelInput.style.cssText = 'width:100%;padding:10px 13px;margin-bottom:8px;border-radius:12px;border:1px solid rgba(232,201,145,.45);background:rgba(4,12,22,.78);color:#fff4df;font-size:16px';
-    const ta = document.createElement('textarea'); ta.value = row.value; ta.rows = 8; ta.placeholder = '在这里直接输入或粘贴你的游戏规则...';
-    ta.style.cssText = 'width:100%;padding:14px 16px;border-radius:14px;border:1px solid rgba(232,201,145,.55);background:rgba(4,12,22,.85);color:#ffffff;font-size:18px;line-height:1.75;resize:vertical';
-    const saveRowBtn = document.createElement('button'); saveRowBtn.type = 'button'; saveRowBtn.className = 'small-btn'; saveRowBtn.textContent = '💾 保存规则';
-    saveRowBtn.style.cssText = 'margin-top:10px;margin-right:6px;background:linear-gradient(135deg,#f3d79e,#c89d58);color:#081626;font-weight:700;padding:5px 14px;font-size:12px';
-    const cancelRowBtn = document.createElement('button'); cancelRowBtn.type = 'button'; cancelRowBtn.className = 'small-btn'; cancelRowBtn.textContent = '取消';
-    cancelRowBtn.style.cssText = 'margin-top:10px;margin-right:6px;padding:5px 12px;font-size:12px';
-    const autoStatus = document.createElement('span'); autoStatus.style.cssText = 'font-size:13px;color:#9fe8b8;margin-left:4px';
-
-    let rowCloudTimer = null;
-    const persistLocalNow = () => {
-      row.label = labelInput.value.trim() || row.label || '📜 游戏规则'; row.value = ta.value;
-      p.textContent = row.value ? row.value : '';
-      strong.textContent = row.label; syncGameFieldsFromRows(g); lastLocalSaveTs = Date.now();
-      try { lastAppliedSignature = JSON.stringify(serializeSampleForSync()); } catch (e) {}
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(sample)); } catch (e) {}
-    };
-    const commitRowSilently = () => {
-      persistLocalNow();
-      if (!isApplyingRemote) pushToCloud(true).catch(err => setStatusText('⚠️ 仅存本机（' + String(err.message || err).slice(0, 28) + '）'));
-      autoStatus.textContent = '✓ 已自动同步';
-    };
-    const scheduleRowAutoSave = () => { persistLocalNow(); autoStatus.textContent = '✓ 已存本机 · 同步中...'; if (rowCloudTimer) clearTimeout(rowCloudTimer); rowCloudTimer = setTimeout(() => { rowCloudTimer = null; commitRowSilently(); }, 650); };
-    const flushThisRow = () => { if (rowCloudTimer) { clearTimeout(rowCloudTimer); rowCloudTimer = null; } if (editorBox.style.display === 'block') commitRowSilently(); else persistLocalNow(); };
-    pendingFlushCallbacks.push(flushThisRow);
-    labelInput.addEventListener('input', scheduleRowAutoSave); ta.addEventListener('input', scheduleRowAutoSave);
-    labelInput.addEventListener('blur', flushThisRow); ta.addEventListener('blur', flushThisRow);
-    editBtn.onclick = () => { if (editorBox.style.display === 'block') { if (rowCloudTimer) { clearTimeout(rowCloudTimer); rowCloudTimer = null; commitRowSilently(); } editorBox.style.display = 'none'; p.style.display = 'block'; return; } p.style.display = 'none'; editorBox.style.display = 'block'; ta.focus(); };
-    cancelRowBtn.onclick = () => { if (rowCloudTimer) { clearTimeout(rowCloudTimer); rowCloudTimer = null; } labelInput.value = row.label; ta.value = row.value; autoStatus.textContent = ''; editorBox.style.display = 'none'; p.style.display = 'block'; };
-    saveRowBtn.onclick = () => { if (rowCloudTimer) { clearTimeout(rowCloudTimer); rowCloudTimer = null; } commitRowSilently(); editorBox.style.display = 'none'; p.style.display = 'block'; };
-
-    actions.append(uploadBtn, photoInput, uploadVideoBtn, videoInput, editBtn);
-    if (!row.isBase) {
-      const delBtn = document.createElement('button'); delBtn.type = 'button'; delBtn.className = 'small-btn'; delBtn.textContent = '🗑️ 删除';
-      delBtn.style.cssText = 'padding:4px 10px;font-size:11.5px;color:#ff9b9b;border-color:rgba(255,123,123,.42)';
-      delBtn.onclick = () => { if (confirm('确定删除「' + row.label + '」这一栏吗？')) { rows.splice(rowIdx, 1); syncGameFieldsFromRows(g); save(); showGame(g); } };
-      actions.append(delBtn);
-    }
-    editorBox.append(labelInput, ta, saveRowBtn, cancelRowBtn, autoStatus);
-    topBar.append(strong, actions); d.append(topBar, p, photoGallery, videoGallery, editorBox); host.appendChild(d);
-  });
-
-  const addRowCard = document.createElement('div'); addRowCard.className = 'rule add-rule-card';
-  addRowCard.style.cssText = 'background:rgba(232,201,145,.07);border:1px dashed rgba(232,201,145,.5)'; addRowCard.style.setProperty('--i', rows.length);
-  const addTitle = document.createElement('b'); addTitle.textContent = '➕ 分段添加规则卡片（方便投影时逐条揭晓）'; addTitle.style.marginBottom = '10px';
-  const newRowLabel = document.createElement('input'); newRowLabel.type = 'text'; newRowLabel.placeholder = '分段标题（例如：第一阶段、第二阶段、胜负条件）';
-  newRowLabel.style.cssText = 'width:100%;padding:10px 13px;margin-bottom:8px;border-radius:12px;border:1px solid rgba(232,201,145,.45);background:rgba(4,12,22,.78);color:#fff4df;font-size:16px';
-  const newRowText = document.createElement('textarea'); newRowText.rows = 4; newRowText.placeholder = '输入这一段的规则内容...';
-  newRowText.style.cssText = 'width:100%;padding:12px 14px;border-radius:14px;border:1px solid rgba(232,201,145,.45);background:rgba(4,12,22,.78);color:#ffffff;font-size:17px;line-height:1.7;resize:vertical';
-  const addRowBtn = document.createElement('button'); addRowBtn.type = 'button'; addRowBtn.className = 'small-btn'; addRowBtn.textContent = '➕ 添加这一段规则';
-  addRowBtn.style.cssText = 'margin-top:10px;background:linear-gradient(135deg,#f3d79e,#c89d58);color:#081626;font-weight:700;padding:6px 14px;font-size:12.5px';
-  addRowBtn.onclick = () => { rows.push({ id: 'row_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), label: newRowLabel.value.trim() || '📜 游戏规则', value: newRowText.value, photos: [], isBase: false }); syncGameFieldsFromRows(g); save(); showGame(g); };
-  addRowCard.append(addTitle, newRowLabel, newRowText, addRowBtn); host.appendChild(addRowCard);
-
-  currentRevealStep = 0; updatePresentationSteps();
-  const detailEl = document.getElementById('detail'); detailEl.style.display = 'block';
-  if (!skipScroll) detailEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
-document.getElementById('backHome').onclick = () => { if (typeof window.flushPendingEdits === 'function') window.flushPendingEdits(); if (isPresentMode) setPresentMode(false); document.getElementById('catalog').style.display = 'none'; document.getElementById('home').style.display = 'block'; document.getElementById('welcome').style.display = 'block'; window.scrollTo({ top: 0, behavior: 'smooth' }); wakeCarousel(); };
-document.getElementById('backGames').onclick = () => { if (typeof window.flushPendingEdits === 'function') window.flushPendingEdits(); if (isPresentMode) setPresentMode(false); document.getElementById('detail').style.display = 'none'; document.getElementById('gameGrid').style.display = 'grid'; document.getElementById('catTitle').scrollIntoView({ behavior: 'smooth', block: 'start' }); renderGames(); };
-function fillForm(g = null, idx = null) { editing = idx; document.getElementById('fName').value = g?.name || ''; document.getElementById('fCategory').value = currentKey; document.getElementById('fRules').value = g?.rules || ''; document.getElementById('adminForm').style.display = 'block'; document.getElementById('fName').focus(); }
-document.getElementById('adminToggle')?.addEventListener('click', () => {}) || true; if (document.getElementById('adminToggle')) document.getElementById('adminToggle').onclick = () => { const f = document.getElementById('adminForm'); f.style.display = f.style.display === 'block' ? 'none' : 'block'; renderGames(); };
-document.getElementById('saveGame').onclick = () => {
-  const key = document.getElementById('fCategory').value, g = { name: document.getElementById('fName').value.trim(), rules: document.getElementById('fRules').value, photos: [] };
-  if (!g.name) { alert('请先填写游戏名称'); return; }
-  if (key === currentKey && editing !== null) { const prev = sample[key].games[editing]; if (prev && Array.isArray(prev.photos)) g.photos = [...prev.photos]; if (prev && Array.isArray(prev.extraRows)) g.extraRows = [...prev.extraRows]; if (prev && Array.isArray(prev._rows)) { const r0 = prev._rows.find(r => r.isBase && r.key === 'rules'); if (r0) { r0.value = g.rules; if (!g.photos.length && Array.isArray(r0.photos)) g.photos = [...r0.photos]; } g._rows = prev._rows; } sample[key].games[editing] = g; }
-  else sample[key].games.push(g);
-  save(); document.getElementById('adminForm').style.display = 'none'; const updatedObj = (key === currentKey && editing !== null) ? sample[key].games[editing] : g; editing = null;
-  if (key !== currentKey) openCategory(key); else { renderGames(); if (document.getElementById('detail').style.display === 'block' && updatedObj) showGame(updatedObj); }
-  alert('游戏规则已保存并实时同步！');
-};
-let formAutoTimer = null;
-const commitAdminFormSilently = () => {
-  const nameVal = document.getElementById('fName').value.trim(); if (!nameVal) return;
-  const key = document.getElementById('fCategory').value, g = { name: nameVal, rules: document.getElementById('fRules').value, photos: [] };
-  if (key === currentKey && editing !== null) { const prev = sample[key].games[editing]; if (prev && Array.isArray(prev.photos)) g.photos = [...prev.photos]; if (prev && Array.isArray(prev.extraRows)) g.extraRows = [...prev.extraRows]; if (prev && Array.isArray(prev._rows)) { const r0 = prev._rows.find(r => r.isBase && r.key === 'rules'); if (r0) { r0.value = g.rules; if (!g.photos.length && Array.isArray(r0.photos)) g.photos = [...r0.photos]; } g._rows = prev._rows; } sample[key].games[editing] = g; activeGameObj = g; if (document.getElementById('detail').style.display === 'block') document.getElementById('detailTitle').textContent = g.name; save(); }
-};
-['fName', 'fRules'].forEach(id => document.getElementById(id)?.addEventListener('input', () => { if (editing === null) return; if (formAutoTimer) clearTimeout(formAutoTimer); formAutoTimer = setTimeout(commitAdminFormSilently, 900); }));
-document.getElementById('cancelEdit').onclick = () => { if (formAutoTimer) clearTimeout(formAutoTimer); editing = null; document.getElementById('adminForm').style.display = 'none'; };
-document.getElementById('editCurrentGame').onclick = () => { if (!activeGameObj) return; const idx = sample[currentKey]?.games?.indexOf(activeGameObj) ?? -1; fillForm(activeGameObj, idx >= 0 ? idx : null); document.getElementById('adminForm').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-document.getElementById('addNewGameBtn').onclick = () => { fillForm(null, null); document.getElementById('adminForm').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-document.getElementById('quickAddGame').onclick = () => { fillForm(null, null); document.getElementById('adminForm').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-document.getElementById('exportData')?.addEventListener('click', () => {}) || true; if (document.getElementById('exportData')) document.getElementById('exportData').onclick = () => { const blob = new Blob([JSON.stringify(sample, null, 2)], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'FOUND-game-data.json'; a.click(); URL.revokeObjectURL(a.href); };
-if (document.getElementById('importData')) document.getElementById('importData').onchange = async e => {
-  const file = e.target.files[0]; if (!file) return;
-  try {
-    const incoming = JSON.parse(await file.text()); if (!confirm('导入资料会合并同分类游戏，不会清空现有分类。继续吗？')) return;
-    Object.keys(incoming).forEach(k => { if (sample[k] && Array.isArray(incoming[k].games)) { const existing = new Set(sample[k].games.map(g => g.name)); incoming[k].games.forEach(g => { if (!existing.has(g.name)) sample[k].games.push(g); }); } });
-    save(); renderGames(); alert('导入完成（同名游戏已跳过）');
-  } catch (err) { alert('JSON 文件格式不正确'); }
-};
-
-(function initCloudUI() {
-  const modal = document.getElementById('cloudModal'), modeSel = document.getElementById('cloudMode'), sbBox = document.getElementById('supabaseFields'), restBox = document.getElementById('customRestFields');
-  const syncModeVisibility = () => { sbBox.style.display = modeSel.value === 'supabase' ? 'block' : 'none'; restBox.style.display = modeSel.value === 'custom_rest' ? 'block' : 'none'; };
-  const updateRoomPreview = () => {
-    const r = (document.getElementById('sbRoom')?.value.trim() || syncCfg.sbRoom || 'found-camp-2026-v3'), baseUrl = window.location.href.split('?')[0].split('#')[0];
-    const el = document.getElementById('privateRoomPreview');
-    if (el) el.textContent = '只读发给所有人：' + baseUrl + '?room=' + encodeURIComponent(r) + '  ｜  自己管理用：' + baseUrl + '?room=' + encodeURIComponent(r) + '&admin=1';
-  };
-  const openModal = () => {
-    modeSel.value = syncCfg.mode || 'supabase'; document.getElementById('sbUrl').value = syncCfg.sbUrl || ''; document.getElementById('sbKey').value = syncCfg.sbKey || '';
-    document.getElementById('sbRoom').value = syncCfg.sbRoom || 'found-camp-2026-v3'; document.getElementById('customUrl').value = syncCfg.customUrl || '';
-    document.getElementById('customHeader').value = syncCfg.customHeader || ''; document.getElementById('cfgPin').value = syncCfg.accessPin || '';
-    syncModeVisibility(); updateRoomPreview(); showCloudMsg('', false); modal.classList.add('open');
-  };
-  document.getElementById('openCloudBtn')?.addEventListener('click', openModal);
-  document.getElementById('openCloudHomeBtn')?.addEventListener('click', openModal);
-  document.getElementById('closeCloudBtn')?.addEventListener('click', () => modal.classList.remove('open'));
-  modal?.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
-  modeSel?.addEventListener('change', syncModeVisibility);
-  document.getElementById('saveCloudBtn')?.addEventListener('click', async () => {
-    syncCfg = { mode: modeSel.value, sbUrl: document.getElementById('sbUrl').value.trim(), sbKey: document.getElementById('sbKey').value.trim(), sbRoom: (document.getElementById('sbRoom').value.trim() || 'found-camp-2026-v3'), customUrl: document.getElementById('customUrl').value.trim(), customHeader: document.getElementById('customHeader').value.trim(), accessPin: document.getElementById('cfgPin').value.trim() };
-    localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(syncCfg)); setStatusText('🟡 正在连接...'); connectRealtimeListeners();
-    try { await pullFromCloud(true); await pushToCloud(false); } catch (err) { showCloudMsg('❌ 连接失败：' + err.message + '（请检查网址、Key 或建表 SQL）', true); }
-  });
-  document.getElementById('pullNowBtn')?.addEventListener('click', async () => { try { await pullFromCloud(false); } catch (err) { showCloudMsg('❌ 拉取失败：' + err.message, true); } });
-  document.getElementById('pushNowBtn')?.addEventListener('click', async () => { try { await pushToCloud(false); } catch (err) { showCloudMsg('❌ 推送失败：' + err.message, true); } });
-  document.getElementById('sbRoom')?.addEventListener('input', updateRoomPreview);
-  document.getElementById('copyRoomLinkBtn')?.addEventListener('click', async () => {
-    const r = (document.getElementById('sbRoom')?.value.trim() || syncCfg.sbRoom || 'found-camp-2026-v3'), fullLink = window.location.href.split('?')[0].split('#')[0] + '?room=' + encodeURIComponent(r);
-    try { await navigator.clipboard.writeText(fullLink); showCloudMsg('✅ 已复制只读分享链接，发给所有人即可实时同步看！', false); } catch (e) { showCloudMsg('请手动复制：' + fullLink, false); }
-  });
-  document.getElementById('copyAdminLinkBtn')?.addEventListener('click', async () => {
-    const r = (document.getElementById('sbRoom')?.value.trim() || syncCfg.sbRoom || 'found-camp-2026-v3'), fullLink = window.location.href.split('?')[0].split('#')[0] + '?room=' + encodeURIComponent(r) + '&admin=1';
-    try { await navigator.clipboard.writeText(fullLink); showCloudMsg('✅ 已复制管理链接，自己收藏好哦！', false); } catch (e) { showCloudMsg('请手动复制：' + fullLink, false); }
-  });
-  const checkPinGate = () => {
-    const gate = document.getElementById('pinGate'); if (!gate) return;
-    const requiredPin = (syncCfg.accessPin || '').trim(), unlockedKey = 'found_pin_ok_' + requiredPin;
-    if (requiredPin && sessionStorage.getItem(unlockedKey) !== '1') gate.classList.add('open'); else gate.classList.remove('open');
-  };
-  const submitPin = () => {
-    const requiredPin = (syncCfg.accessPin || '').trim(), input = document.getElementById('pinInput'), err = document.getElementById('pinError');
-    if (!requiredPin || (input && input.value.trim() === requiredPin)) { sessionStorage.setItem('found_pin_ok_' + requiredPin, '1'); document.getElementById('pinGate')?.classList.remove('open'); if (err) err.textContent = ''; }
-    else if (err) err.textContent = '❌ 暗号不正确，请重新输入';
-  };
-  document.getElementById('pinSubmitBtn')?.addEventListener('click', submitPin);
-  document.getElementById('pinInput')?.addEventListener('keydown', e => { if (e.key === 'Enter') submitPin(); });
-  checkPinGate(); setStatusText(syncCfg.mode === 'supabase' ? '🟡 正在连接实时房间...' : '📱 本地实时'); connectRealtimeListeners(); pullFromCloud(true).catch(() => {});
-})();
-
-(function initEditToolsToggle() {
-  const btn = document.getElementById('toggleEditToolsBtn');
-  if (!btn) return;
-  btn.addEventListener('click', () => {
-    const isOpen = document.body.classList.toggle('edit-rules-open');
-    btn.textContent = isOpen ? '✓ 完成修改（隐藏编辑按钮）' : '✏️ 管理 / 修改规则';
-    if (!isOpen && typeof window.flushPendingEdits === 'function') window.flushPendingEdits();
-  });
-})();
-</script>
-</body>
-</html>
+  } else if (syncCfg.mode === 'c
