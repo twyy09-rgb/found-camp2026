@@ -13,10 +13,6 @@
   --cream:#f5f0e6;
   --bg-deep:#030a16;
 
-  /* =========================================================
-     DEEP-SEA FROSTED LIQUID GLASS TOKENS
-     微微磨砂 + 精致细金边 + 不发白不刺眼 + 透出背后鱼群
-     ========================================================= */
   --lg-surface:linear-gradient(
     145deg,
     rgba(36,78,128,0.34) 0%,
@@ -38,7 +34,6 @@
   --lg-filter:blur(22px) saturate(145%) brightness(0.98);
   --lg-filter-pill:blur(16px) saturate(145%) brightness(0.98);
 
-  /* 柔和镶金微光（彻底去掉生硬黑边） */
   --lg-specular:
     inset 0 1px 0.8px rgba(232,201,145,0.34),
     inset 1px 0 0.8px rgba(186,222,255,0.16),
@@ -50,7 +45,6 @@
     inset 0 -1px 0.8px rgba(186,222,255,0.14),
     0 8px 20px rgba(4,14,30,0.28);
 
-  /* 柔和克制的液态弹性曲线（不夸张、顺滑） */
   --lg-elastic:cubic-bezier(0.34, 1.32, 0.64, 1);
   --lg-spring:cubic-bezier(0.22, 1.16, 0.36, 1);
 }
@@ -82,17 +76,78 @@ button{font:inherit}
 }
 @keyframes gentlePop{
   0%{transform:scale(1)}
-  35%{transform:scale(0.95)}
-  70%{transform:scale(1.045)}
+  35%{transform:scale(0.955)}
+  70%{transform:scale(1.04)}
   100%{transform:scale(1)}
 }
-@keyframes bubblePopIn{
-  0%{opacity:0;transform:translate(-50%, 8px) scale(0.86)}
-  65%{opacity:1;transform:translate(-50%, -2px) scale(1.03)}
-  100%{opacity:1;transform:translate(-50%, 0) scale(1)}
+@keyframes foundGlowBreath{
+  0%,100%{
+    box-shadow:
+      inset 0 1px 1px rgba(255,240,204,0.42),
+      inset 0 -1px 1px rgba(232,201,145,0.28),
+      0 12px 32px rgba(4,16,34,0.34),
+      0 0 14px rgba(232,201,145,0.14);
+  }
+  50%{
+    box-shadow:
+      inset 0 1px 1px rgba(255,246,220,0.58),
+      inset 0 -1px 1px rgba(232,201,145,0.36),
+      0 14px 36px rgba(6,22,48,0.38),
+      0 0 24px rgba(232,201,145,0.26);
+  }
 }
-@keyframes bubbleFadeOut{
-  to{opacity:0;transform:translate(-50%, -12px) scale(0.94)}
+
+/* =========================================================
+   顶层互动悬浮窗（永远不被挡住、绝对不让页面跑位）
+   ========================================================= */
+#easterToast{
+  position:fixed;
+  left:50%;
+  top:max(66px, calc(env(safe-area-inset-top) + 58px));
+  transform:translate(-50%, -18px) scale(0.88);
+  z-index:12000;
+  width:min(360px, 88vw);
+  padding:14px 18px;
+  border-radius:22px;
+  background:linear-gradient(150deg, rgba(22,50,86,0.95) 0%, rgba(10,24,46,0.97) 100%);
+  backdrop-filter:blur(20px) saturate(150%);
+  -webkit-backdrop-filter:blur(20px) saturate(150%);
+  border:1px solid rgba(232,201,145,0.62);
+  box-shadow:
+    0 16px 40px rgba(2,10,24,0.52),
+    0 0 24px rgba(232,201,145,0.22),
+    inset 0 1px 0 rgba(255,244,214,0.38);
+  color:#fff6e2;
+  text-align:center;
+  opacity:0;
+  pointer-events:none;
+  transition:transform .38s var(--lg-elastic), opacity .24s ease;
+}
+#easterToast.show{
+  opacity:1;
+  transform:translate(-50%, 0) scale(1);
+  pointer-events:auto;
+}
+.toast-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:3px 10px;border-radius:999px;
+  font-size:11px;font-weight:700;letter-spacing:1.2px;
+  color:#0a1828;
+  background:linear-gradient(135deg,#f5e2ba,#c99c52);
+  margin-bottom:8px;
+}
+.toast-text{
+  font-size:14.5px;
+  font-weight:600;
+  line-height:1.6;
+  letter-spacing:.3px;
+  margin:0;
+}
+.toast-sub{
+  margin-top:6px;
+  font-size:11px;
+  color:rgba(232,201,145,0.74);
+  letter-spacing:.8px;
 }
 
 /* =========================================================
@@ -291,9 +346,15 @@ main,header,footer{position:relative;z-index:2}
 @keyframes pulseDot{50%{opacity:.4;transform:scale(.8)}}
 
 /* =========================================================
-   HERO & INTERACTIVE TITLE / SCRIPTURE BUBBLES
+   HERO（严格居中不跑位）
    ========================================================= */
-header{text-align:center;padding:clamp(64px,8vh,86px) 16px 8px}
+header{
+  text-align:center;
+  padding:clamp(64px,8vh,86px) 16px 8px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
 
 .well-emblem{
   position:relative;width:106px;height:106px;margin:0 auto 12px;
@@ -343,9 +404,14 @@ header{text-align:center;padding:clamp(64px,8vh,86px) 16px 8px}
 }
 
 .interactive-title-wrap{
-  position:relative;display:inline-block;cursor:pointer;user-select:none;-webkit-user-select:none;
+  position:relative;
+  display:block;
+  margin:0 auto;
+  cursor:pointer;
+  user-select:none;
+  -webkit-user-select:none;
 }
-.interactive-title-wrap.bounce{animation:gentlePop .48s var(--lg-elastic)}
+.interactive-title-wrap.bounce{animation:gentlePop .44s var(--lg-elastic)}
 #welcome h1{
   font-size:clamp(54px,11vw,98px);font-weight:800;
   letter-spacing:clamp(6px,1.8vw,16px);margin:10px 0 0;
@@ -355,30 +421,18 @@ header{text-align:center;padding:clamp(64px,8vh,86px) 16px 8px}
 }
 #welcome .cn{
   font-size:clamp(24px,5.2vw,36px);letter-spacing:14px;
-  color:#e8c991;margin:2px 0 8px;
+  color:#e8c991;margin:2px 0 8px;padding-left:14px;
   text-shadow:0 0 22px rgba(232,201,145,.36);
 }
 .tap-hint-mini{
-  font-size:11px;color:rgba(232,201,145,.68);letter-spacing:1.5px;margin-top:-2px;margin-bottom:6px;
+  font-size:11px;color:rgba(232,201,145,.72);letter-spacing:1.5px;margin:0 0 8px;
 }
-
-.cute-bubble{
-  position:absolute;left:50%;bottom:calc(100% + 10px);z-index:80;
-  max-width:min(300px,84vw);width:max-content;
-  padding:10px 16px;border-radius:18px;
-  background:linear-gradient(145deg,rgba(24,52,88,0.92),rgba(10,24,46,0.96));
-  border:1px solid rgba(232,201,145,.58);
-  box-shadow:0 10px 28px rgba(4,14,30,.45),0 0 18px rgba(232,201,145,.18);
-  color:#fff6e0;font-size:13.5px;font-weight:600;line-height:1.5;letter-spacing:.3px;
-  pointer-events:none;
-  animation:bubblePopIn .36s var(--lg-elastic) forwards;
-}
-.cute-bubble.below{bottom:auto;top:calc(100% + 10px)}
-.cute-bubble.fade-out{animation:bubbleFadeOut .28s ease forwards}
 
 .scripture-card{
-  position:relative;overflow:visible;
-  max-width:580px;margin:10px auto 0;padding:16px 24px;border-radius:26px;
+  position:relative;overflow:hidden;
+  width:min(580px, 100%);
+  margin:6px auto 0;
+  padding:16px 24px;border-radius:26px;
   background:var(--lg-surface);
   backdrop-filter:var(--lg-filter-pill);
   -webkit-backdrop-filter:var(--lg-filter-pill);
@@ -388,8 +442,7 @@ header{text-align:center;padding:clamp(64px,8vh,86px) 16px 8px}
   transition:transform .38s var(--lg-elastic),border-color .25s;
 }
 .scripture-card:hover{transform:translateY(-2px) scale(1.015);border-color:rgba(232,201,145,.58)}
-.scripture-card.bounce{animation:gentlePop .48s var(--lg-elastic)}
-.scripture-inner{position:relative;overflow:hidden;border-radius:20px}
+.scripture-card.bounce{animation:gentlePop .44s var(--lg-elastic)}
 .scripture-text{position:relative;z-index:2;margin:0;font-size:14px;line-height:1.8;color:#ecf2fa;letter-spacing:.6px;text-shadow:0 1px 4px rgba(0,6,18,.45)}
 .scripture-ref{position:relative;z-index:2;margin-top:6px;font-size:11.5px;letter-spacing:2px;color:#ebd09c;font-weight:700}
 
@@ -452,7 +505,7 @@ main{width:100%;max-width:1460px;margin:auto}
 .deck-toolbar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 
 /* =========================================================
-   FROSTED GOLD-TRIMMED CARDS · NO DARK BORDER · 60FPS
+   FROSTED GOLD-TRIMMED CARDS · FOUND SUBTLE GLOW
    ========================================================= */
 .carousel-viewport{
   position:relative;width:100%;
@@ -488,6 +541,18 @@ main{width:100%;max-width:1460px;margin:auto}
   transition:border-color .26s ease,box-shadow .28s ease,background .26s ease;
   will-change:transform;
   contain:layout style paint;
+}
+
+/* 卡牌 FOUND 之后的克制金色外框变化 */
+.category.visited{
+  border-color:rgba(242,216,162,.68);
+  background:linear-gradient(
+    145deg,
+    rgba(46,88,136,0.38) 0%,
+    rgba(22,46,78,0.46) 48%,
+    rgba(12,26,48,0.54) 100%
+  );
+  animation:foundGlowBreath 4.2s ease-in-out infinite;
 }
 
 .category::before{
@@ -577,7 +642,7 @@ main{width:100%;max-width:1460px;margin:auto}
 .c-dot.active{width:28px;background:#e8c991;border-color:#f5e2ba;box-shadow:0 0 12px rgba(232,201,145,.50)}
 
 /* =========================================================
-   CATALOG & PURE RULES STAGE PRESENTATION VIEW
+   CATALOG & RULES STAGE PRESENTATION VIEW
    ========================================================= */
 #catalog{
   display:none;width:min(1220px,95%);margin:auto;
@@ -928,6 +993,13 @@ body.reveal-ready .carousel-viewport{animation:titleArrival .68s var(--lg-elasti
 </head>
 <body class="intro-locked">
 
+<!-- 顶层互动窗口（永远在最上面，不被遮挡、不让页面跑位） -->
+<div id="easterToast" role="status" aria-live="polite">
+  <div class="toast-badge" id="toastBadge">✨ FOUND · 彩蛋 1 / 30</div>
+  <p class="toast-text" id="toastText"></p>
+  <div class="toast-sub">点我可收起 · 再点标题或经文换下一句</div>
+</div>
+
 <div id="introFlash"></div>
 <div id="introBlackout" aria-label="FOUND opening screen">
   <button id="introTorch" aria-label="Turn on flashlight">🔦</button>
@@ -976,7 +1048,6 @@ body.reveal-ready .carousel-viewport{animation:titleArrival .68s var(--lg-elasti
 <div id="ambient"></div>
 <div class="water-ripples" aria-hidden="true"><span></span><span></span><span></span></div>
 
-<!-- 4 条优雅大鲸鱼/大鱼，清楚穿梭在磨砂卡牌后方 -->
 <div class="ocean-fauna" aria-hidden="true">
   <svg class="whale-glide" viewBox="0 0 380 150" fill="none">
     <defs>
@@ -1064,17 +1135,15 @@ body.reveal-ready .carousel-viewport{animation:titleArrival .68s var(--lg-elasti
 
   <div class="kicker">✨ YOUTH CAMP · JOHN 4:13–14</div>
 
-  <div class="interactive-title-wrap" id="heroTitleBtn" title="点点看标题有什么惊喜~">
+  <div class="interactive-title-wrap" id="heroTitleBtn" title="点一下打开互动小窗~">
     <h1>FOUND</h1>
     <div class="cn">找着了</div>
   </div>
-  <div class="tap-hint-mini">👆 点一下标题试试看~</div>
+  <div class="tap-hint-mini">👆 点标题或经文 · 共有 30 个隐藏小互动 ✨</div>
 
-  <div class="scripture-card" id="scriptureBtn" title="点一下经文看看小解释 💧">
-    <div class="scripture-inner">
-      <p class="scripture-text">「凡喝这水的，还要再渴；人若喝我所赐的水，就永远不渴。<br>我所赐的水要在他里头成为泉源，直涌到永生。」</p>
-      <div class="scripture-ref">💧 约翰福音 4:13–14 · 点我看看小解释 ✦</div>
-    </div>
+  <div class="scripture-card" id="scriptureBtn" title="点一下经文打开互动小窗 💧">
+    <p class="scripture-text">「凡喝这水的，还要再渴；人若喝我所赐的水，就永远不渴。<br>我所赐的水要在他里头成为泉源，直涌到永生。」</p>
+    <div class="scripture-ref">💧 约翰福音 4:13–14 · 点我解锁下一句彩蛋 ✦</div>
   </div>
 
   <div class="torch-dock">
@@ -1336,52 +1405,79 @@ try {
 } catch (e) {}
 
 /* =========================================================
-   CUTE INTERACTIVE EASTER EGGS (TITLE + SCRIPTURE)
+   30 个不重复可爱互动彩蛋 · 统一顶层窗口（绝不被遮挡）
    ========================================================= */
-(function initCuteEasterEggs() {
+(function initEasterEggWindow() {
+  const toast = document.getElementById('easterToast');
+  const badge = document.getElementById('toastBadge');
+  const textEl = document.getElementById('toastText');
   const titleBtn = document.getElementById('heroTitleBtn');
-  const titleQuotes = [
-    '你真的找着了吗？👀',
-    '你在寻找什么到底？🔍',
-    '我找着了！🎉',
-    '欸？又点我啦~ 🤭'
-  ];
-  let titleIdx = 0;
+  const scriptureBtn = document.getElementById('scriptureBtn');
 
-  function showBubble(host, text, below = false, duration = 2600) {
-    if (!host) return;
-    host.querySelectorAll('.cute-bubble').forEach(b => b.remove());
-    const b = document.createElement('div');
-    b.className = 'cute-bubble' + (below ? ' below' : '');
-    b.textContent = text;
-    host.appendChild(b);
-    host.classList.remove('bounce');
-    void host.offsetWidth;
-    host.classList.add('bounce');
-    setTimeout(() => {
-      b.classList.add('fade-out');
-      setTimeout(() => b.remove(), 300);
-    }, duration);
+  const EASTER_ITEMS = [
+    { tag: '互动', msg: '你真的找着了吗？👀' },
+    { tag: '互动', msg: '你在寻找什么到底？🔍' },
+    { tag: '互动', msg: '我找着了！🎉' },
+    { tag: '经文', msg: '真正的解渴，不是拥有的更多，而是遇见活水泉源。💧' },
+    { tag: '互动', msg: '欸？又点我啦~ 你手速好快 🤭' },
+    { tag: '经文', msg: '世上的快乐像汽水会消散，活水却会在心里一直涌出来。✨' },
+    { tag: '互动', msg: '偷偷告诉你：底下那群小鱼游得很努力 🐟' },
+    { tag: '经文', msg: '你不用一直靠自己找答案，祂早就先找到你了。💛' },
+    { tag: '互动', msg: '恭喜你发现了隐藏第 9 句彩蛋！拍拍手 👏' },
+    { tag: '经文', msg: '愿今天的每一场游戏和笑声，都让你更靠近这份永不干涸的爱。🌊' },
+    { tag: '互动', msg: '别光点标题呀，卡牌后面的大鲸鱼也想跟你打招呼 🐋' },
+    { tag: '经文', msg: '井水会干，人心会累，但祂赐的泉源直涌到永生。💎' },
+    { tag: '互动', msg: '今天喝水了吗？记得补充水分喔 🥤' },
+    { tag: '经文', msg: '哪怕你带着很多问题来，祂依然愿意先倾听你。🌿' },
+    { tag: '互动', msg: '破冰第一名会不会就是你？🥚→🦅' },
+    { tag: '经文', msg: '不是因为我们完美才被找到，而是因为祂主动来寻找。🕯️' },
+    { tag: '互动', msg: '解锁一半多了！继续点点看后面还有什么~ 🎈' },
+    { tag: '经文', msg: '撒玛利亚妇人放下水罐的那一刻，生命就开始不一样了。🏺' },
+    { tag: '互动', msg: '如果你看到这里，请对旁边的人笑一下 😊' },
+    { tag: '经文', msg: '真正的满足，是从“我不够”变成“有祂就够了”。🕊️' },
+    { tag: '互动', msg: '猜猜看：手电筒打开后照卡牌会变亮哦 🔦' },
+    { tag: '经文', msg: '在喧闹的营会里，也别忘了给自己留一分钟安静听见祂。🌌' },
+    { tag: '互动', msg: '你居然点到第 23 句了，好奇心满分！⭐' },
+    { tag: '经文', msg: '每一个被找着的人，都可以成为别人眼里的光。✨' },
+    { tag: '互动', msg: '卡片打开过一次，就会亮起淡淡的金边哦 💛' },
+    { tag: '经文', msg: '活水不只是解你今天的渴，更是陪你走以后的每一天。🌈' },
+    { tag: '互动', msg: '倒数第 4 句！你快把彩蛋集齐啦 🏆' },
+    { tag: '经文', msg: '无论你在什么季节，祂的恩典从来没有缺席。🍃' },
+    { tag: '互动', msg: '再点一下就是最后一句大彩蛋啦~ 🎁' },
+    { tag: '终极彩蛋', msg: '你找齐了全部 30 句！愿你在 FOUND 营会真的找着属于你的那份喜乐与活水 🎉💧' }
+  ];
+
+  let idx = 0;
+  let hideTimer = null;
+
+  function triggerBounce(el) {
+    if (!el) return;
+    el.classList.remove('bounce');
+    void el.offsetWidth;
+    el.classList.add('bounce');
   }
 
-  titleBtn?.addEventListener('click', () => {
-    const q = titleQuotes[titleIdx % titleQuotes.length];
-    titleIdx++;
-    showBubble(titleBtn, q, false, 2400);
-  });
+  function showNextEgg(sourceEl) {
+    triggerBounce(sourceEl);
+    const item = EASTER_ITEMS[idx % EASTER_ITEMS.length];
+    const num = (idx % EASTER_ITEMS.length) + 1;
+    idx++;
 
-  const scriptureBtn = document.getElementById('scriptureBtn');
-  const scriptureNotes = [
-    '💧 真正的解渴，不是拥有的更多，而是遇见活水泉源。',
-    '✨ 世上的快乐像汽水会消散，活水却会在心里一直涌出来。',
-    '💛 你不用一直靠自己找答案，祂早就先找到你了。',
-    '🌊 愿今天的每一场游戏和笑声，都让你更靠近这份永不干涸的爱。'
-  ];
-  let scIdx = 0;
-  scriptureBtn?.addEventListener('click', () => {
-    const note = scriptureNotes[scIdx % scriptureNotes.length];
-    scIdx++;
-    showBubble(scriptureBtn, note, true, 3600);
+    if (badge) badge.textContent = `✨ ${item.tag} · ${num} / ${EASTER_ITEMS.length}`;
+    if (textEl) textEl.textContent = item.msg;
+    if (toast) toast.classList.add('show');
+
+    if (hideTimer) clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => {
+      toast?.classList.remove('show');
+    }, 3800);
+  }
+
+  titleBtn?.addEventListener('click', () => showNextEgg(titleBtn));
+  scriptureBtn?.addEventListener('click', () => showNextEgg(scriptureBtn));
+  toast?.addEventListener('click', () => {
+    toast.classList.remove('show');
+    if (hideTimer) clearTimeout(hideTimer);
   });
 })();
 
